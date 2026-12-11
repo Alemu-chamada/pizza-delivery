@@ -36,12 +36,12 @@ class EmailService {
     const mailOptions = {
       from,
       to,
-      subject: 'Your Verification Code — Dough & Co.',
-      text: `Welcome to Dough & Co.! Your 6-digit email verification code is: ${code}\nThis code will expire in 15 minutes. If you did not create an account, please ignore this email.`,
+      subject: 'Your Verification Code — MannaCrust',
+      text: `Welcome to MannaCrust! Your 6-digit email verification code is: ${code}\nThis code will expire in 15 minutes. If you did not create an account, please ignore this email.`,
       html: `
         <div style="font-family: 'Plus Jakarta Sans', Arial, sans-serif; max-width: 560px; margin: 0 auto; padding: 32px; background-color: #faf7f2; border-radius: 16px; border: 1px solid #e7e5e4;">
           <div style="text-align: center; margin-bottom: 24px;">
-            <h1 style="color: #c2410c; margin: 0; font-size: 26px; font-weight: 800;">Dough &amp; Co.</h1>
+            <h1 style="color: #c2410c; margin: 0; font-size: 26px; font-weight: 800;">MannaCrust</h1>
             <p style="color: #78716c; font-size: 13px; margin-top: 4px;">Artisan Pizza Delivery</p>
           </div>
           <div style="background-color: #ffffff; padding: 28px; border-radius: 12px; border: 1px solid #e7e5e4; text-align: center;">
@@ -54,11 +54,11 @@ class EmailService {
             </div>
             <p style="color: #78716c; font-size: 12px; line-height: 1.5; margin: 0;">
               This code will expire in <strong>15 minutes</strong>.<br />
-              If you didn't create an account with Dough &amp; Co., you can safely ignore this email.
+              If you didn't create an account with MannaCrust, you can safely ignore this email.
             </p>
           </div>
           <p style="text-align: center; color: #a8a29e; font-size: 11px; margin-top: 24px;">
-            &copy; ${new Date().getFullYear()} Dough &amp; Co. Pizza Delivery. All rights reserved.
+            &copy; ${new Date().getFullYear()} MannaCrust Pizza Delivery. All rights reserved.
           </p>
         </div>
       `,

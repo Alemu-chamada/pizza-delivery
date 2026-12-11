@@ -1,7 +1,7 @@
 import React from 'react';
 import { Card, Badge } from '../common/UI';
 
-export function AuthShell({ title, subtitle, children, badgeText = "Welcome to Dough & Co." }) {
+export function AuthShell({ title, subtitle, children, badgeText = "Welcome to MannaCrust" }) {
   return (
     <main className="min-h-[calc(100vh-5rem)] bg-cream px-5 py-12 sm:py-16">
       <div className="mx-auto max-w-md">

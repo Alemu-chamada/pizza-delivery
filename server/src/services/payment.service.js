@@ -64,7 +64,7 @@ const initializeTransaction = async ({
     last_name: (lastName || '').trim(),
     tx_ref: txRef,
     customization: customization || {
-      title: 'Dough & Co. Pizza',
+      title: 'MannaCrust Pizza',
       description: 'Handcrafted Artisan Pizza Order',
     },
   };

@@ -32,9 +32,9 @@ export function Footer() {
   return (
     <footer className="border-t border-stone-800 bg-ink text-stone-300">
       <div className="mx-auto max-w-7xl px-5 py-14 sm:px-8">
-        {/* Spacious 2-Section Layout: Left (Dough & Co.) + Right (Developer) */}
+        {/* Spacious 2-Section Layout: Left (MannaCrust) + Right (Developer) */}
         <div className="grid grid-cols-1 items-start gap-12 lg:grid-cols-2 lg:gap-16">
-          {/* LEFT SECTION — Dough & Co. */}
+          {/* LEFT SECTION — MannaCrust */}
           <div className="space-y-5">
             <Logo light />
             <p className="max-w-xl text-sm leading-relaxed text-stone-400">
@@ -140,7 +140,7 @@ export function Footer() {
 
         {/* Clean Bottom Bar with Subtle Admin Sign-In */}
         <div className="flex flex-col items-center justify-between gap-4 text-xs text-stone-500 sm:flex-row">
-          <p>© {new Date().getFullYear()} Dough & Co. Pizza Delivery. All rights reserved.</p>
+          <p>© {new Date().getFullYear()} MannaCrust Pizza Delivery. All rights reserved.</p>
           <div className="flex flex-wrap items-center justify-center gap-4 sm:justify-end">
             <span>OASIS Infobyte Web Development Internship Project</span>
             <span className="text-stone-700 hidden sm:inline">·</span>

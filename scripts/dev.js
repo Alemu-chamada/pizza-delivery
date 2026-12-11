@@ -219,7 +219,7 @@ async function ensureLocalMongo() {
 }
 
 async function start() {
-  console.log('\x1b[1m\x1b[35m=== Starting Dough & Co. Pizza Delivery (Full-Stack) ===\x1b[0m\n');
+  console.log('\x1b[1m\x1b[35m=== Starting MannaCrust Pizza Delivery (Full-Stack) ===\x1b[0m\n');
 
   // 1. Check if configured database is remote (Atlas) or local
   const mongoTarget = getMongoTarget();

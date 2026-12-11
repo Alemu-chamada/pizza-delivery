@@ -84,7 +84,7 @@ function AppRoutes() {
       login: "Login",
       register: "Register",
     };
-    document.title = `${labels[section] || "Dough & Co."} · Dough & Co.`;
+    document.title = `${labels[section] || "MannaCrust"} · MannaCrust`;
   }, [location.pathname]);
 
   const handleLogout = async () => {

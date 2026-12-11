@@ -12,12 +12,12 @@ import {
 
 export function Logo({ light = false }) {
   return (
-    <Link to="/" className="group inline-flex items-center gap-2.5" aria-label="Dough & Co home">
+    <Link to="/" className="group inline-flex items-center gap-2.5" aria-label="MannaCrust home">
       <span className="grid h-10 w-10 place-items-center rounded-full bg-tomato text-white shadow-sm transition-transform group-hover:-rotate-6">
         <Pizza size={21} />
       </span>
       <span className={`font-display text-xl font-bold tracking-tight ${light ? "text-white" : "text-ink"}`}>
-        Dough <i className="not-italic text-tomato">&</i> Co.
+        Manna<i className="not-italic text-tomato">Crust</i>
       </span>
     </Link>
   );

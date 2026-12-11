@@ -1,7 +1,7 @@
 {
   "name": "pizza-delivery",
   "version": "1.0.0",
-  "description": "Handcrafted artisan pizza delivery full-stack web application (Dough & Co.)",
+  "description": "Handcrafted artisan pizza delivery full-stack web application (MannaCrust)",
   "private": true,
   "scripts": {
     "dev": "node scripts/dev.js",

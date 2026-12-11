@@ -1,4 +1,4 @@
-# Dough & Co. Pizza Delivery Frontend — Antigravity Handoff
+# MannaCrust Pizza Delivery Frontend — Antigravity Handoff
 
 This document describes the frontend as it currently exists in the repository. It is intended for Google Antigravity to connect the finished UI to the existing backend without redesigning the interface.
 
@@ -169,7 +169,7 @@ All components below currently live in `src/App.jsx`.
 
 ### Shared UI primitives
 
-- `Logo` — Dough & Co. brand lockup linked to Home.
+- `Logo` — MannaCrust brand lockup linked to Home.
 - `Button` — primary, secondary, and ghost visual variants; supports loading and disabled states.
 - `Input` — labeled input with optional icon and inline validation error.
 - `Card` — shared rounded white surface with border and soft shadow.
@@ -883,7 +883,7 @@ Antigravity should preserve the following during integration:
 
 ### Brand and tokens
 
-- Dough & Co. logo treatment
+- MannaCrust logo treatment
 - Warm cream background
 - Dark ink surfaces/text
 - Tomato red primary accent

@@ -79,7 +79,7 @@ export function Home() {
       <section className="bg-white py-20 sm:py-28">
         <div className="mx-auto max-w-7xl px-5 sm:px-8">
           <div className="mx-auto max-w-2xl text-center">
-            <Badge>Why Dough & Co.</Badge>
+            <Badge>Why MannaCrust</Badge>
             <h2 className="mt-5 font-display text-3xl font-bold tracking-tight text-ink sm:text-5xl">
               Better pizza starts with better choices.
             </h2>
