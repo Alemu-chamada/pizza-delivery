@@ -61,6 +61,14 @@ const register = async (req, res) => {
   try {
     await EmailService.sendVerificationEmail(user.email, rawCode);
   } catch (err) {
+    if (process.env.NODE_ENV === 'production') {
+      await User.deleteOne({ _id: user._id }).catch(() => {});
+      return errorResponse(
+        res,
+        'Unable to send verification email right now. Please try again shortly.',
+        503,
+      );
+    }
     if (process.env.NODE_ENV !== 'test') {
       console.error('Failed to send verification email:', err.message);
     }
@@ -200,6 +208,13 @@ const resendCode = async (req, res) => {
   try {
     await EmailService.sendVerificationCodeEmail(user.email, rawCode);
   } catch (err) {
+    if (process.env.NODE_ENV === 'production') {
+      return errorResponse(
+        res,
+        'Unable to send verification email right now. Please try again shortly.',
+        503,
+      );
+    }
     if (process.env.NODE_ENV !== 'test') {
       console.error('Failed to resend verification email:', err.message);
     }
@@ -275,7 +290,11 @@ const login = async (req, res) => {
       }
 
       // Issue signed JWT in httpOnly cookie
-      const token = signToken({ id: user._id, role: user.role });
+      const token = signToken({
+        id: user._id,
+        role: user.role,
+        tokenVersion: user.tokenVersion || 0,
+      });
       sendTokenCookie(res, token);
 
       return successResponse(
@@ -300,7 +319,11 @@ const login = async (req, res) => {
     const isPasswordValid = await admin.comparePassword(password);
     if (isPasswordValid) {
       // Issue signed JWT in httpOnly cookie with role=admin
-      const token = signToken({ id: admin._id, role: admin.role });
+      const token = signToken({
+        id: admin._id,
+        role: admin.role,
+        tokenVersion: admin.tokenVersion || 0,
+      });
       sendTokenCookie(res, token);
 
       return successResponse(
@@ -348,7 +371,11 @@ const adminLogin = async (req, res) => {
   }
 
   // Issue signed JWT in httpOnly cookie with role=admin
-  const token = signToken({ id: admin._id, role: admin.role });
+  const token = signToken({
+    id: admin._id,
+    role: admin.role,
+    tokenVersion: admin.tokenVersion || 0,
+  });
   sendTokenCookie(res, token);
 
   return successResponse(
@@ -371,6 +398,10 @@ const adminLogin = async (req, res) => {
  * POST /api/auth/logout
  */
 const logout = async (req, res) => {
+  if (req.user) {
+    const Model = req.user.role === 'admin' ? Admin : User;
+    await Model.updateOne({ _id: req.user._id }, { $inc: { tokenVersion: 1 } });
+  }
   clearTokenCookie(res);
   return successResponse(res, {}, 200, 'Logged out successfully.');
 };
@@ -380,6 +411,9 @@ const logout = async (req, res) => {
  * POST /api/auth/admin-logout
  */
 const adminLogout = async (req, res) => {
+  if (req.user) {
+    await Admin.updateOne({ _id: req.user._id }, { $inc: { tokenVersion: 1 } });
+  }
   clearTokenCookie(res);
   return successResponse(res, {}, 200, 'Admin logged out successfully.');
 };
@@ -445,11 +479,12 @@ const resetPassword = async (req, res) => {
     return errorResponse(res, 'Invalid or expired password reset token.', 400);
   }
 
-  // Hash new password and invalidate token
+  // Hash new password, invalidate token, and revoke active JWT sessions
   const newPasswordHash = await bcrypt.hash(password, BCRYPT_SALT_ROUNDS);
   user.passwordHash = newPasswordHash;
   user.resetToken = null;
   user.resetTokenExpiry = null;
+  user.tokenVersion = (user.tokenVersion || 0) + 1;
   await user.save();
 
   return successResponse(
@@ -537,7 +572,11 @@ const googleAuthCallback = async (req, res) => {
   try {
     const payload = await GoogleAuthService.exchangeCodeForPayload(code);
     const user = await GoogleAuthService.processGoogleUser(payload);
-    const token = signToken({ id: user._id, role: user.role });
+    const token = signToken({
+      id: user._id,
+      role: user.role,
+      tokenVersion: user.tokenVersion || 0,
+    });
     sendTokenCookie(res, token, { sameSite: 'lax' });
     return res.redirect(`${clientOrigin}${returnTo}`);
   } catch (err) {
@@ -579,7 +618,11 @@ const googleLoginPost = async (req, res) => {
     }
 
     const user = await GoogleAuthService.processGoogleUser(payload);
-    const token = signToken({ id: user._id, role: user.role });
+    const token = signToken({
+      id: user._id,
+      role: user.role,
+      tokenVersion: user.tokenVersion || 0,
+    });
     sendTokenCookie(res, token);
 
     return successResponse(

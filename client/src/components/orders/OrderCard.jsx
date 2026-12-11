@@ -2,23 +2,13 @@ import React from 'react';
 import { Link } from 'react-router-dom';
 import { ArrowRight, CalendarDays, ReceiptText } from 'lucide-react';
 import { Card, Button, StatusBadge } from '../common/UI';
+import {
+  formatPaymentStatus,
+  getPaymentTone,
+  getOrderStatusTone,
+} from '../../utils/formatters';
 
 export function OrderCard({ order }) {
-  const getStatusTone = (status) => {
-    switch (status) {
-      case 'Paid':
-        return 'success';
-      case 'Sent to Delivery':
-        return 'success';
-      case 'In Kitchen':
-        return 'warning';
-      case 'Order Received':
-        return 'info';
-      default:
-        return 'neutral';
-    }
-  };
-
   return (
     <Card className="p-5 sm:p-6">
       <div className="flex flex-col gap-5 lg:flex-row lg:items-center">
@@ -46,15 +36,15 @@ export function OrderCard({ order }) {
           <div>
             <span className="text-xs text-stone-400">Payment</span>
             <div className="mt-1">
-              <StatusBadge tone={getStatusTone(order.paymentStatus)}>
-                {order.paymentStatus}
+              <StatusBadge tone={getPaymentTone(order.paymentStatus)}>
+                {formatPaymentStatus(order.paymentStatus)}
               </StatusBadge>
             </div>
           </div>
           <div>
             <span className="text-xs text-stone-400">Order status</span>
             <div className="mt-1">
-              <StatusBadge tone={getStatusTone(order.orderStatus)}>
+              <StatusBadge tone={getOrderStatusTone(order.orderStatus)}>
                 {order.orderStatus}
               </StatusBadge>
             </div>

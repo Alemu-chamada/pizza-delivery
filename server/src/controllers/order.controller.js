@@ -11,6 +11,36 @@ const { successResponse, errorResponse } = require('../utils/apiResponse');
  * authoritative server-side verification, idempotent finalization, and atomic inventory decrements.
  */
 
+const inFlightOrderLocks = new Map();
+
+/**
+ * Serialize concurrent finalization calls for the same order ID within a process.
+ * Prevents duplicate inventory decrements if verify-payment and webhook arrive simultaneously.
+ * @param {string} orderId
+ * @param {Function} fn
+ * @returns {Promise<any>}
+ */
+const withOrderLock = async (orderId, fn) => {
+  const key = orderId.toString();
+  const prev = inFlightOrderLocks.get(key) || Promise.resolve();
+  let release;
+  const current = new Promise((resolve) => {
+    release = resolve;
+  });
+  const chained = prev.then(() => current);
+  inFlightOrderLocks.set(key, chained);
+
+  await prev;
+  try {
+    return await fn();
+  } finally {
+    release();
+    if (inFlightOrderLocks.get(key) === chained) {
+      inFlightOrderLocks.delete(key);
+    }
+  }
+};
+
 /**
  * Helper to finalize an order payment idempotently.
  * Validates transaction data, checks stock, atomically decrements inventory, and marks order paid.
@@ -20,7 +50,7 @@ const { successResponse, errorResponse } = require('../utils/apiResponse');
  * @returns {Promise<{ order: Order, alreadyPaid: boolean }>}
  */
 /* eslint-disable no-param-reassign */
-const finalizeOrderPayment = async (order, verificationData) => {
+const finalizeOrderPayment = (order, verificationData) => withOrderLock(order._id, async () => {
   // 1. Idempotency check: if already confirmed, do not double-decrement or modify
   if (order.paymentStatus === 'paid') {
     return { order, alreadyPaid: true };
@@ -73,7 +103,8 @@ const finalizeOrderPayment = async (order, verificationData) => {
     ...(order.items.vegetables || []),
   ];
 
-  const postStockCheck = await inventoryService.checkStock(allOptionIds);
+  const orderQuantity = Math.max(1, Number(order.quantity) || 1);
+  const postStockCheck = await inventoryService.checkStock(allOptionIds, orderQuantity);
   if (!postStockCheck.available) {
     order.paymentStatus = 'failed';
     await order.save();
@@ -92,8 +123,15 @@ const finalizeOrderPayment = async (order, verificationData) => {
     try {
       session.startTransaction();
 
+      // Re-read inside transaction to guard against cross-process concurrent finalization
+      const freshOrder = await Order.findById(order._id).session(session);
+      if (freshOrder && freshOrder.paymentStatus === 'paid') {
+        await session.abortTransaction();
+        return { order: freshOrder, alreadyPaid: true };
+      }
+
       // Decrement stock within transaction session
-      await inventoryService.decrementStock(allOptionIds, session);
+      await inventoryService.decrementStock(allOptionIds, session, order._id, orderQuantity);
 
       // Update order state
       order.paymentStatus = 'paid';
@@ -110,18 +148,35 @@ const finalizeOrderPayment = async (order, verificationData) => {
       session.endSession();
     }
   } else {
-    // Fallback sequenced write strategy for standalone / non-replica MongoDB
-    order.paymentStatus = 'paid';
-    order.paymentReference = verificationData.reference || null;
-    order.paidAt = new Date();
-    order.updatedAt = new Date();
-    await order.save();
+    // Atomic conditional update in fallback mode prevents cross-process double-decrement
+    const claimedOrder = await Order.findOneAndUpdate(
+      { _id: order._id, paymentStatus: { $ne: 'paid' } },
+      {
+        $set: {
+          paymentStatus: 'paid',
+          paymentReference: verificationData.reference || null,
+          paidAt: new Date(),
+          updatedAt: new Date(),
+        },
+      },
+      { returnDocument: 'after' },
+    );
 
-    await inventoryService.decrementStock(allOptionIds, null, order._id);
+    if (!claimedOrder) {
+      const existingPaid = await Order.findById(order._id);
+      return { order: existingPaid || order, alreadyPaid: true };
+    }
+
+    order.paymentStatus = claimedOrder.paymentStatus;
+    order.paymentReference = claimedOrder.paymentReference;
+    order.paidAt = claimedOrder.paidAt;
+    order.updatedAt = claimedOrder.updatedAt;
+
+    await inventoryService.decrementStock(allOptionIds, null, order._id, orderQuantity);
   }
 
   return { order, alreadyPaid: false };
-};
+});
 
 /**
  * Validates pizza options, computes authoritative price in ETB from DB,
@@ -135,7 +190,20 @@ const createOrder = async (req, res) => {
       sauce,
       cheese,
       vegetables = [],
+      quantity = 1,
+      deliveryDetails = {},
     } = req.body;
+
+    const parsedQty = Number(quantity);
+    if (!Number.isInteger(parsedQty) || parsedQty < 1 || parsedQty > 20) {
+      return errorResponse(res, 'Quantity must be an integer between 1 and 20', 400);
+    }
+
+    const sanitizedDelivery = {
+      address: typeof deliveryDetails?.address === 'string' ? deliveryDetails.address.trim().slice(0, 300) : '',
+      phone: typeof deliveryDetails?.phone === 'string' ? deliveryDetails.phone.trim().slice(0, 40) : '',
+      notes: typeof deliveryDetails?.notes === 'string' ? deliveryDetails.notes.trim().slice(0, 300) : '',
+    };
 
     // 1. Validate required component IDs
     if (!base || !sauce || !cheese) {
@@ -207,10 +275,11 @@ const createOrder = async (req, res) => {
 
     // 5. Server-side authoritative price computation in ETB
     const vegTotal = vegOptions.reduce((acc, v) => acc + (v.basePrice || 0), 0);
-    const totalPrice = (baseOption.basePrice || 0)
+    const unitPrice = (baseOption.basePrice || 0)
       + (sauceOption.basePrice || 0)
       + (cheeseOption.basePrice || 0)
       + vegTotal;
+    const totalPrice = unitPrice * parsedQty;
 
     // 6. Pre-payment stock check in InventoryItem
     const allOptionIds = [
@@ -219,7 +288,7 @@ const createOrder = async (req, res) => {
       cheeseOption._id,
       ...vegOptions.map((v) => v._id),
     ];
-    const stockStatus = await inventoryService.checkStock(allOptionIds);
+    const stockStatus = await inventoryService.checkStock(allOptionIds, parsedQty);
     if (!stockStatus.available) {
       return errorResponse(res, `Ingredient out of stock: ${stockStatus.missingItem}`, 409);
     }
@@ -280,6 +349,8 @@ const createOrder = async (req, res) => {
         vegetables: vegOptions.map((v) => v._id),
       },
       totalPrice,
+      quantity: parsedQty,
+      deliveryDetails: sanitizedDelivery,
       currency: 'ETB',
       paymentStatus: 'pending',
       orderStatus: 'Order Received',
@@ -395,6 +466,20 @@ const verifyPaymentByParam = async (req, res) => {
  */
 const handleChapaWebhook = async (req, res) => {
   try {
+    // Enforce HMAC webhook signature in production, when CHAPA_WEBHOOK_SECRET is configured,
+    // or whenever a signature header is supplied.
+    const signature = req.headers['x-chapa-signature'] || req.headers['chapa-signature'];
+    const mustVerifySignature = process.env.NODE_ENV === 'production'
+      || Boolean(process.env.CHAPA_WEBHOOK_SECRET)
+      || Boolean(signature);
+
+    if (mustVerifySignature) {
+      const rawPayload = req.rawBody || Buffer.from(JSON.stringify(req.body || {}));
+      if (!paymentService.verifyWebhookSignature(rawPayload, signature)) {
+        return errorResponse(res, 'Invalid or missing Chapa webhook signature', 401);
+      }
+    }
+
     const txRef = req.body?.tx_ref || req.body?.txRef;
     if (!txRef) {
       return errorResponse(res, 'Missing tx_ref in webhook payload', 400);
@@ -433,15 +518,37 @@ const handleChapaWebhook = async (req, res) => {
  */
 const getMyOrders = async (req, res) => {
   try {
-    const orders = await Order.find({ customer: req.user._id })
-      .select('-razorpaySignature')
-      .populate('items.base')
-      .populate('items.sauce')
-      .populate('items.cheese')
-      .populate('items.vegetables')
-      .sort({ createdAt: -1 });
+    const page = Math.max(1, parseInt(req.query.page, 10) || 1);
+    const limit = Math.min(100, Math.max(1, parseInt(req.query.limit, 10) || 50));
+    const skip = (page - 1) * limit;
 
-    return successResponse(res, { orders }, 200);
+    const filter = { customer: req.user._id };
+    const [orders, total] = await Promise.all([
+      Order.find(filter)
+        .select('-razorpaySignature')
+        .populate('items.base')
+        .populate('items.sauce')
+        .populate('items.cheese')
+        .populate('items.vegetables')
+        .sort({ createdAt: -1 })
+        .skip(skip)
+        .limit(limit),
+      Order.countDocuments(filter),
+    ]);
+
+    return successResponse(
+      res,
+      {
+        orders,
+        pagination: {
+          page,
+          limit,
+          total,
+          totalPages: Math.max(1, Math.ceil(total / limit)),
+        },
+      },
+      200,
+    );
   } catch (err) {
     console.error('Error in getMyOrders:', err);
     return errorResponse(res, 'Failed to retrieve customer orders', 500);
@@ -482,6 +589,8 @@ const getOrderStatus = async (req, res) => {
         paymentStatus: order.paymentStatus,
         createdAt: order.createdAt,
         totalPrice: order.totalPrice,
+        quantity: order.quantity || 1,
+        deliveryDetails: order.deliveryDetails || { address: '', phone: '', notes: '' },
         currency: order.currency || 'ETB',
         items: order.items,
       },

@@ -39,7 +39,7 @@ export function MyOrders() {
               day: 'numeric',
               year: 'numeric',
             }),
-            config: configParts.join(' · ') || 'Custom handcrafted pizza',
+            config: `${(order.quantity || 1) > 1 ? `${order.quantity}× ` : ''}${configParts.join(' · ') || 'Custom handcrafted pizza'}`,
             total: order.totalPrice,
             paymentStatus: order.paymentStatus,
             orderStatus: order.orderStatus,

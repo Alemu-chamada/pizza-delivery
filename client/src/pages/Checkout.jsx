@@ -1,7 +1,7 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
-import { ArrowLeft, ArrowRight, CreditCard, ReceiptText, ShieldCheck } from 'lucide-react';
-import { Badge, Button, Card } from '../components/common/UI';
+import { ArrowLeft, ArrowRight, CreditCard, MapPin, Phone, ReceiptText, ShieldCheck } from 'lucide-react';
+import { Badge, Button, Card, Input } from '../components/common/UI';
 import { PizzaDetails } from '../components/builder/PizzaDetails';
 import { useAuth } from '../context/AuthContext';
 
@@ -9,9 +9,16 @@ export function Checkout() {
   const location = useLocation();
   const navigate = useNavigate();
   const { isAuthenticated } = useAuth();
+  const isTestGateway = import.meta.env.VITE_PAYMENT_MODE === 'test';
 
   const selections = location.state?.selections;
   const options = location.state?.options || { base: [], sauce: [], cheese: [], vegetables: [] };
+
+  const [quantity, setQuantity] = useState(location.state?.quantity || 1);
+  const [delivery, setDelivery] = useState(
+    location.state?.deliveryDetails || { address: '', phone: '', notes: '' },
+  );
+  const [errors, setErrors] = useState({});
 
   if (!selections || !selections.base || !selections.sauce || !selections.cheese) {
     return (
@@ -38,18 +45,51 @@ export function Checkout() {
     (selections.vegetables || []).includes(item.id)
   );
 
-  const total = [...selectedPrimary, ...selectedVegetables].reduce(
+  const unitPrice = [...selectedPrimary, ...selectedVegetables].reduce(
     (sum, item) => sum + (Number(item.price) || 0),
     0
   );
+  const total = unitPrice * quantity;
 
   const handleProceedToPayment = () => {
+    const nextErrors = {};
+    if (!delivery.address.trim() || delivery.address.trim().length < 5) {
+      nextErrors.address = 'Please enter a complete delivery street address.';
+    }
+    if (!delivery.phone.trim() || delivery.phone.trim().length < 7) {
+      nextErrors.phone = 'Please enter a valid contact phone number.';
+    }
+    setErrors(nextErrors);
+    if (Object.keys(nextErrors).length > 0) return;
+
+    const cleanDelivery = {
+      address: delivery.address.trim(),
+      phone: delivery.phone.trim(),
+      notes: delivery.notes.trim(),
+    };
+
     if (!isAuthenticated) {
-      // Redirect to login with return path
-      navigate('/login', { state: { returnTo: '/checkout', selections, options } });
+      navigate('/login', {
+        state: {
+          returnTo: '/checkout',
+          selections,
+          options,
+          quantity,
+          deliveryDetails: cleanDelivery,
+        },
+      });
       return;
     }
-    navigate('/payment?state=creating', { state: { selections, total, options } });
+
+    navigate('/payment?state=creating', {
+      state: {
+        selections,
+        total,
+        options,
+        quantity,
+        deliveryDetails: cleanDelivery,
+      },
+    });
   };
 
   return (
@@ -60,33 +100,88 @@ export function Checkout() {
             <ReceiptText size={13} /> Order summary
           </Badge>
           <h1 className="mt-4 font-display text-4xl font-bold sm:text-5xl">One last look.</h1>
-          <p className="mt-3 text-stone-600">Review your pizza before moving to secure payment.</p>
+          <p className="mt-3 text-stone-600">Review your pizza and delivery details before moving to secure payment.</p>
         </div>
       </section>
 
       <div className="mx-auto grid max-w-6xl gap-8 px-5 py-10 sm:px-8 lg:grid-cols-[1fr_23rem] lg:py-14">
-        <Card className="overflow-hidden">
-          <div className="relative h-52 sm:h-64">
-            <img
-              src="https://images.unsplash.com/photo-1608424406467-ff8e17a1498e?crop=entropy&cs=tinysrgb&fit=crop&fm=jpg&q=85&w=1200"
-              alt="Your custom pizza"
-              className="h-full w-full object-cover"
-            />
-            <span className="absolute inset-0 bg-gradient-to-t from-black/50 to-transparent" />
-            <h2 className="absolute bottom-5 left-6 font-display text-2xl font-bold text-white">
-              Your custom pizza
-            </h2>
-          </div>
-          <div className="p-6 sm:p-8">
-            <PizzaDetails options={options} selections={selections} />
-            <Link
-              to="/build"
-              className="mt-4 inline-flex items-center gap-2 text-sm font-bold text-tomato"
-            >
-              <ArrowLeft size={16} /> Edit pizza
-            </Link>
-          </div>
-        </Card>
+        <div className="space-y-6">
+          <Card className="overflow-hidden">
+            <div className="relative h-52 sm:h-64">
+              <img
+                src="https://images.unsplash.com/photo-1608424406467-ff8e17a1498e?crop=entropy&cs=tinysrgb&fit=crop&fm=jpg&q=85&w=1200"
+                alt="Your custom pizza"
+                className="h-full w-full object-cover"
+              />
+              <span className="absolute inset-0 bg-gradient-to-t from-black/50 to-transparent" />
+              <h2 className="absolute bottom-5 left-6 font-display text-2xl font-bold text-white">
+                Your custom pizza
+              </h2>
+            </div>
+            <div className="p-6 sm:p-8">
+              <PizzaDetails options={options} selections={selections} />
+              <div className="mt-5 flex flex-wrap items-center justify-between gap-4 border-t border-stone-100 pt-5">
+                <Link
+                  to="/build"
+                  className="inline-flex items-center gap-2 text-sm font-bold text-tomato"
+                >
+                  <ArrowLeft size={16} /> Edit pizza
+                </Link>
+                <div className="flex items-center gap-3">
+                  <span className="text-sm font-semibold text-stone-600">Quantity</span>
+                  <div className="inline-flex items-center rounded-full border border-stone-200 bg-stone-50 p-1">
+                    <button
+                      type="button"
+                      onClick={() => setQuantity((q) => Math.max(1, q - 1))}
+                      className="grid h-8 w-8 place-items-center rounded-full font-bold hover:bg-white"
+                      aria-label="Decrease quantity"
+                    >
+                      −
+                    </button>
+                    <span className="w-8 text-center text-sm font-bold">{quantity}</span>
+                    <button
+                      type="button"
+                      onClick={() => setQuantity((q) => Math.min(10, q + 1))}
+                      className="grid h-8 w-8 place-items-center rounded-full font-bold hover:bg-white"
+                      aria-label="Increase quantity"
+                    >
+                      +
+                    </button>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </Card>
+
+          <Card className="p-6 sm:p-8">
+            <h2 className="font-display text-2xl font-bold">Delivery details</h2>
+            <p className="mt-1 text-sm text-stone-500">Where should we deliver your hot pizza?</p>
+            <div className="mt-6 space-y-4">
+              <Input
+                label="Delivery address"
+                icon={MapPin}
+                placeholder="Bole Sub-city, Street 12, Building B, Apt 4"
+                value={delivery.address}
+                onChange={(e) => setDelivery({ ...delivery, address: e.target.value })}
+                error={errors.address}
+              />
+              <Input
+                label="Contact phone number"
+                icon={Phone}
+                placeholder="+251 911 234 567"
+                value={delivery.phone}
+                onChange={(e) => setDelivery({ ...delivery, phone: e.target.value })}
+                error={errors.phone}
+              />
+              <Input
+                label="Delivery notes (optional)"
+                placeholder="Gate code, landmark, or call on arrival"
+                value={delivery.notes}
+                onChange={(e) => setDelivery({ ...delivery, notes: e.target.value })}
+              />
+            </div>
+          </Card>
+        </div>
 
         <aside>
           <Card className="p-6 lg:sticky lg:top-28">
@@ -102,8 +197,12 @@ export function Checkout() {
 
             <div className="mt-6 space-y-3 border-y border-stone-200 py-5 text-sm">
               <div className="flex justify-between text-stone-600">
-                <span>Pizza subtotal</span>
-                <span>{total.toFixed(2)} ETB</span>
+                <span>Unit price</span>
+                <span>{unitPrice.toFixed(2)} ETB</span>
+              </div>
+              <div className="flex justify-between text-stone-600">
+                <span>Quantity</span>
+                <span>×{quantity}</span>
               </div>
               <div className="flex justify-between text-stone-600">
                 <span>Delivery</span>
@@ -124,7 +223,11 @@ export function Checkout() {
 
             <div className="mt-4 flex items-start gap-2 text-xs leading-5 text-stone-500">
               <ShieldCheck size={16} className="mt-0.5 shrink-0 text-green-700" />
-              <span>Payment is securely handled by Chapa (Test Mode). No card details are stored here.</span>
+              <span>
+                {isTestGateway
+                  ? 'Payment is securely handled by Chapa (Test Mode). No card details are stored here.'
+                  : 'Payment is securely handled by Chapa. No card details are stored here.'}
+              </span>
             </div>
             <p className="mt-4 text-xs leading-5 text-stone-500">
               Authoritative pricing and inventory availability will be verified by the backend.

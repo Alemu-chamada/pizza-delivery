@@ -156,16 +156,25 @@ const verifyTransaction = async (txRef) => {
  * @returns {boolean} True if signature is valid
  */
 const verifyWebhookSignature = (rawBody, signature) => {
-  if (!signature) return false;
+  if (!rawBody || !signature || typeof signature !== 'string') return false;
   const secret = process.env.CHAPA_WEBHOOK_SECRET || process.env.CHAPA_SECRET_KEY;
   if (!secret) return false;
 
   const hash = crypto
     .createHmac('sha256', secret)
     .update(rawBody)
-    .digest('hex');
+    .digest('hex')
+    .toLowerCase();
 
-  return crypto.timingSafeEqual(Buffer.from(hash), Buffer.from(signature));
+  const normalizedSig = signature.trim().toLowerCase();
+  const hashBuf = Buffer.from(hash, 'utf8');
+  const sigBuf = Buffer.from(normalizedSig, 'utf8');
+
+  if (hashBuf.length !== sigBuf.length) {
+    return false;
+  }
+
+  return crypto.timingSafeEqual(hashBuf, sigBuf);
 };
 
 module.exports = {

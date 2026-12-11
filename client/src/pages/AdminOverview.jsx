@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { AlertCircle, CreditCard, Leaf, ShoppingBag } from 'lucide-react';
 import { AdminLayout } from '../components/layout/AdminLayout';
 import { Card, StatusBadge, Loader, Button } from '../components/common/UI';
+import { formatPaymentStatus, getPaymentTone, isPaidStatus } from '../utils/formatters';
 import * as adminApi from '../api/admin.api';
 
 function inventoryStatus(item) {
@@ -87,7 +88,7 @@ export function AdminOverview() {
 
   // Calculate metrics
   const totalOrdersCount = orders.length;
-  const paidOrders = orders.filter((o) => o.paymentStatus === 'Paid');
+  const paidOrders = orders.filter((o) => isPaidStatus(o.paymentStatus));
   const totalRevenue = paidOrders.reduce((sum, o) => sum + (Number(o.totalPrice) || 0), 0);
   const lowStockItems = inventory.filter(
     (item) => Number(item.currentStock) < Number(item.lowStockThreshold)
@@ -164,8 +165,8 @@ export function AdminOverview() {
                       </p>
                     </div>
                     <div className="flex items-center gap-3">
-                      <StatusBadge tone={order.paymentStatus === "Paid" ? "success" : "neutral"}>
-                        {order.paymentStatus}
+                      <StatusBadge tone={getPaymentTone(order.paymentStatus)}>
+                        {formatPaymentStatus(order.paymentStatus)}
                       </StatusBadge>
                       <StatusBadge tone="warning">{order.orderStatus}</StatusBadge>
                     </div>

@@ -18,6 +18,23 @@ function log(prefix, color, message) {
  * Determine configured MongoDB URI from environment or server/.env
  * @returns {string} Configured URI
  */
+function getServerPort() {
+  const envPath = path.resolve(__dirname, '../server/.env');
+  let port = process.env.PORT;
+  if (!port && fs.existsSync(envPath)) {
+    const lines = fs.readFileSync(envPath, 'utf8').split('\n');
+    for (const line of lines) {
+      const trimmed = line.trim();
+      if (trimmed.startsWith('PORT=')) {
+        port = trimmed.slice('PORT='.length).trim();
+        break;
+      }
+    }
+  }
+  const parsed = Number(port);
+  return Number.isFinite(parsed) && parsed > 0 ? parsed : 5001;
+}
+
 function getMongoTarget() {
   const envPath = path.resolve(__dirname, '../server/.env');
   let uri = process.env.MONGO_URI || process.env.MONGODB_URI;
@@ -109,12 +126,12 @@ function checkPort(port) {
   });
 }
 
-function runProcess(name, color, cmd, args, cwd) {
+function runProcess(name, color, cmd, args, cwd, extraEnv = {}) {
   const child = spawn(cmd, args, {
     cwd: cwd || process.cwd(),
     stdio: 'inherit',
     shell: isWindows,
-    env: { ...process.env, FORCE_COLOR: '1' },
+    env: { ...process.env, FORCE_COLOR: '1', ...extraEnv },
   });
 
   children.push(child);
@@ -143,6 +160,64 @@ function cleanup() {
   }
 }
 
+function testRemoteMongo(uri) {
+  const serverDir = path.resolve(__dirname, '../server');
+  const script = `
+    const dns = require('dns');
+    const mongoose = require('mongoose');
+    if (process.argv[1].startsWith('mongodb+srv://')) {
+      try {
+        const s = dns.getServers();
+        if (!s.length || s.includes('127.0.0.1') || s.includes('::1')) {
+          dns.setServers(['8.8.8.8', '8.8.4.4', '1.1.1.1']);
+        }
+      } catch {}
+    }
+    mongoose.connect(process.argv[1], { serverSelectionTimeoutMS: 4500 })
+      .then(async () => { await mongoose.disconnect(); process.exit(0); })
+      .catch((err) => { console.error(err.message); process.exit(1); });
+  `;
+  const res = spawnSync('node', ['-e', script, uri], { cwd: serverDir, encoding: 'utf8' });
+  return { ok: res.status === 0, error: (res.stderr || '').trim() };
+}
+
+async function ensureLocalMongo() {
+  const mongoActive = await checkPort(27017);
+  if (!mongoActive) {
+    log('MONGO', '\x1b[33m', 'Starting local MongoDB replica set on port 27017...');
+    const mongoChild = runProcess('MONGO', '\x1b[33m', 'node', ['server/src/scripts/startLocalMongo.js']);
+
+    let mongoExited = false;
+    mongoChild.on('exit', () => {
+      mongoExited = true;
+    });
+
+    let ready = false;
+    for (let i = 0; i < 30; i += 1) {
+      /* eslint-disable no-await-in-loop */
+      await new Promise((r) => setTimeout(r, 1000));
+      if (mongoExited) {
+        log('MONGO', '\x1b[31m', 'Local MongoDB process terminated prematurely. Aborting startup.');
+        cleanup();
+        process.exit(1);
+      }
+      if (await checkPort(27017)) {
+        ready = true;
+        break;
+      }
+    }
+    if (ready) {
+      log('MONGO', '\x1b[32m', 'Local MongoDB is ready on port 27017 (rs0).');
+    } else {
+      log('MONGO', '\x1b[31m', 'Timed out waiting for MongoDB to become ready on port 27017. Aborting startup.');
+      cleanup();
+      process.exit(1);
+    }
+  } else {
+    log('MONGO', '\x1b[32m', 'MongoDB is active on port 27017.');
+  }
+}
+
 async function start() {
   console.log('\x1b[1m\x1b[35m=== Starting Dough & Co. Pizza Delivery (Full-Stack) ===\x1b[0m\n');
 
@@ -151,70 +226,48 @@ async function start() {
   const isRemote = mongoTarget.startsWith('mongodb+srv://')
     || (!mongoTarget.includes('127.0.0.1') && !mongoTarget.includes('localhost'));
 
+  const serverEnvOverrides = {};
+
   if (isRemote) {
     const masked = mongoTarget.replace(/\/\/[^:]+:[^@]+@/, '//***:***@');
-    log('MONGO', '\x1b[32m', `Using remote MongoDB Atlas cluster: ${masked}`);
-  } else {
-    // Check & start local MongoDB on port 27017
-    const mongoActive = await checkPort(27017);
-    if (!mongoActive) {
-      log('MONGO', '\x1b[33m', 'Starting local MongoDB replica set on port 27017...');
-      const mongoChild = runProcess('MONGO', '\x1b[33m', 'node', ['server/src/scripts/startLocalMongo.js']);
-
-      let mongoExited = false;
-      mongoChild.on('exit', () => {
-        mongoExited = true;
-      });
-
-      let ready = false;
-      for (let i = 0; i < 25; i += 1) {
-        /* eslint-disable no-await-in-loop */
-        await new Promise((r) => setTimeout(r, 1000));
-        if (mongoExited) {
-          log('MONGO', '\x1b[31m', 'Local MongoDB process terminated prematurely. Aborting startup.');
-          cleanup();
-          process.exit(1);
-        }
-        if (await checkPort(27017)) {
-          ready = true;
-          break;
-        }
-      }
-      if (ready) {
-        log('MONGO', '\x1b[32m', 'Local MongoDB is ready on port 27017 (rs0).');
-      } else {
-        log('MONGO', '\x1b[31m', 'Timed out waiting for MongoDB to become ready on port 27017. Aborting startup.');
-        cleanup();
-        process.exit(1);
-      }
+    log('MONGO', '\x1b[36m', `Checking remote MongoDB Atlas cluster: ${masked}...`);
+    const probe = testRemoteMongo(mongoTarget);
+    if (probe.ok) {
+      log('MONGO', '\x1b[32m', `Connected to remote MongoDB Atlas cluster: ${masked}`);
     } else {
-      log('MONGO', '\x1b[32m', 'MongoDB is active on port 27017.');
+      log('MONGO', '\x1b[33m', `Remote MongoDB Atlas unreachable (${probe.error || 'timeout'}). Falling back to local MongoDB replica set (rs0) for development...`);
+      await ensureLocalMongo();
+      serverEnvOverrides.MONGO_URI = 'mongodb://127.0.0.1:27017/pizza-delivery?replicaSet=rs0';
     }
+  } else {
+    await ensureLocalMongo();
   }
 
-  // 2. Pre-check port 5001 for conflicts
-  const conflict5001 = findConflictingProcess(5001);
-  const port5001Busy = conflict5001 || (await checkPort(5001));
-  if (port5001Busy) {
-    const conflict = conflict5001 || findConflictingProcess(5001);
-    log('SERVER', '\x1b[31m', `Port conflict: port 5001 is already in use by process: ${conflict?.processName || 'unknown'} (PID: ${conflict?.pid || 'unknown'}).`);
-    log('SERVER', '\x1b[31m', 'Cannot start Express backend on port 5001. Please terminate the conflicting process or change PORT in server/.env.');
+  const serverPort = getServerPort();
+
+  // 2. Pre-check backend port for conflicts
+  const conflictBackend = findConflictingProcess(serverPort);
+  const portBackendBusy = conflictBackend || (await checkPort(serverPort));
+  if (portBackendBusy) {
+    const conflict = conflictBackend || findConflictingProcess(serverPort);
+    log('SERVER', '\x1b[31m', `Port conflict: port ${serverPort} is already in use by process: ${conflict?.processName || 'unknown'} (PID: ${conflict?.pid || 'unknown'}).`);
+    log('SERVER', '\x1b[31m', `Cannot start Express backend on port ${serverPort}. Please terminate the conflicting process or change PORT in server/.env.`);
     cleanup();
     process.exit(1);
   }
 
   // 3. Start Express Server
-  log('SERVER', '\x1b[36m', 'Starting Express server on http://localhost:5001...');
-  const serverChild = runProcess('SERVER', '\x1b[36m', 'node', ['server/server.js']);
+  log('SERVER', '\x1b[36m', `Starting Express server on http://localhost:${serverPort}...`);
+  const serverChild = runProcess('SERVER', '\x1b[36m', 'node', ['server/server.js'], process.cwd(), serverEnvOverrides);
 
   let serverExited = false;
   serverChild.on('exit', () => {
     serverExited = true;
   });
 
-  // 4. Wait for Express to be listening on 5001
+  // 4. Wait for Express to be listening
   let serverReady = false;
-  for (let i = 0; i < 40; i += 1) {
+  for (let i = 0; i < 70; i += 1) {
     /* eslint-disable no-await-in-loop */
     await new Promise((r) => setTimeout(r, 500));
     if (serverExited) {
@@ -222,18 +275,18 @@ async function start() {
       cleanup();
       process.exit(1);
     }
-    if (await checkPort(5001)) {
+    if (await checkPort(serverPort)) {
       serverReady = true;
       break;
     }
   }
 
   if (!serverReady) {
-    log('SERVER', '\x1b[31m', 'Timed out waiting for Express server to bind to port 5001. Aborting.');
+    log('SERVER', '\x1b[31m', `Timed out waiting for Express server to bind to port ${serverPort}. Aborting.`);
     cleanup();
     process.exit(1);
   }
-  log('SERVER', '\x1b[32m', 'Express server is confirmed listening on http://localhost:5001.');
+  log('SERVER', '\x1b[32m', `Express server is confirmed listening on http://localhost:${serverPort}.`);
 
   // 5. Check if port 5173 is already in use
   const port5173Busy = await checkPort(5173);
@@ -260,7 +313,7 @@ async function start() {
   if (clientReady) {
     console.log('\n\x1b[1m\x1b[32m✔ Both Server and Client are running!\x1b[0m');
     console.log('  ➜ \x1b[1mFrontend:\x1b[0m \x1b[34mhttp://localhost:5173\x1b[0m');
-    console.log('  ➜ \x1b[1mBackend:\x1b[0m  \x1b[34mhttp://localhost:5001\x1b[0m');
+    console.log(`  ➜ \x1b[1mBackend:\x1b[0m  \x1b[34mhttp://localhost:${serverPort}\x1b[0m`);
     console.log('  ➜ Press \x1b[1mCtrl+C\x1b[0m to stop all services.\n');
   }
 }

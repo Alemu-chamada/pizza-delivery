@@ -2,14 +2,18 @@ const path = require('path');
 require('dotenv').config({ path: path.resolve(__dirname, '.env') });
 const http = require('http');
 const { spawnSync } = require('child_process');
+const mongoose = require('mongoose');
 const app = require('./src/app');
 const connectDB = require('./src/config/db');
-const { initLowStockCron } = require('./src/jobs/lowStockCheck');
+const { validateEnv } = require('./src/config/env');
+const { initLowStockCron, stopLowStockCron } = require('./src/jobs/lowStockCheck');
 const seedAdmin = require('./src/scripts/seedAdmin');
 const { seedPizzaOptions } = require('./src/scripts/seedPizzaOptions');
 const { seedDemoCustomer } = require('./src/scripts/seedDemoOrder');
 
 const PORT = Number(process.env.PORT) || 5001;
+let httpServer = null;
+let isShuttingDown = false;
 
 /**
  * Identify PID and process name holding a specific local TCP port.
@@ -49,8 +53,53 @@ const findConflictingProcess = (port) => {
   return null;
 };
 
+/**
+ * Gracefully drain HTTP requests, stop scheduled jobs, and close DB connection.
+ * @param {string} signal
+ */
+const gracefulShutdown = async (signal) => {
+  if (isShuttingDown) return;
+  isShuttingDown = true;
+
+  console.log(`\n[SERVER] Received ${signal}. Shutting down gracefully...`);
+
+  const forceExitTimer = setTimeout(() => {
+    console.error('[SERVER] Graceful shutdown timed out after 10s. Forcing exit.');
+    process.exit(1);
+  }, 10000);
+  forceExitTimer.unref();
+
+  try {
+    stopLowStockCron();
+
+    if (httpServer) {
+      await new Promise((resolve) => {
+        httpServer.close(() => resolve());
+      });
+      console.log('[SERVER] HTTP server closed.');
+    }
+
+    if (mongoose.connection.readyState !== 0) {
+      await mongoose.disconnect();
+      console.log('[MongoDB] Connection closed.');
+    }
+
+    clearTimeout(forceExitTimer);
+    process.exit(0);
+  } catch (err) {
+    console.error('[SERVER] Error during graceful shutdown:', err.message);
+    process.exit(1);
+  }
+};
+
+process.on('SIGINT', () => gracefulShutdown('SIGINT'));
+process.on('SIGTERM', () => gracefulShutdown('SIGTERM'));
+
 const startServer = async () => {
   try {
+    // 0. Validate environment configuration (fail-fast in production)
+    validateEnv();
+
     // 1. Connect to MongoDB with lifecycle logging & transaction probe
     await connectDB();
 
@@ -73,9 +122,9 @@ const startServer = async () => {
     }
 
     // 4. Create HTTP server and listen on port
-    const server = http.createServer(app);
+    httpServer = http.createServer(app);
 
-    server.on('error', (error) => {
+    httpServer.on('error', (error) => {
       if (error.code === 'EADDRINUSE') {
         console.error(`\n[SERVER] Port conflict: port ${PORT} is already in use!`);
         const conflict = findConflictingProcess(PORT);
@@ -91,12 +140,12 @@ const startServer = async () => {
       process.exit(1);
     });
 
-    server.listen(PORT, () => {
+    httpServer.listen(PORT, () => {
       console.log(`[SERVER] Express server listening on http://localhost:${PORT}`);
       console.log(`[SERVER] Health check available at http://localhost:${PORT}/health`);
     });
   } catch (error) {
-    console.error('[SERVER] Failed to start backend server due to database or startup error.');
+    console.error('[SERVER] Failed to start backend server:', error.message);
     process.exit(1);
   }
 };

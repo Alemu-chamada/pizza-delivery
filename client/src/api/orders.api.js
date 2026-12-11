@@ -1,11 +1,20 @@
 import api from './axios';
 
-export const createOrder = async ({ base, sauce, cheese, vegetables = [] }) => {
+export const createOrder = async ({
+  base,
+  sauce,
+  cheese,
+  vegetables = [],
+  quantity = 1,
+  deliveryDetails = {},
+}) => {
   const response = await api.post('/orders/create-order', {
     base,
     sauce,
     cheese,
     vegetables,
+    quantity,
+    deliveryDetails,
   });
   return response.data;
 };
@@ -20,8 +29,10 @@ export const verifyPayment = async ({ txRef, orderId } = {}) => {
   return response.data;
 };
 
-export const getMyOrders = async () => {
-  const response = await api.get('/orders/my-orders');
+export const getMyOrders = async ({ page = 1, limit = 50 } = {}) => {
+  const response = await api.get('/orders/my-orders', {
+    params: { page, limit },
+  });
   return response.data;
 };
 

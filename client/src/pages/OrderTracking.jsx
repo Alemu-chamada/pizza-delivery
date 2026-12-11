@@ -4,6 +4,7 @@ import { ArrowLeft } from 'lucide-react';
 import { Card, Badge, StatusBadge } from '../components/common/UI';
 import { OrderStatusProgress } from '../components/orders/OrderStatusProgress';
 import { OrderScreenState } from '../components/orders/OrderScreenState';
+import { formatPaymentStatus, getPaymentTone, getOrderStatusTone } from '../utils/formatters';
 import * as ordersApi from '../api/orders.api';
 
 export function OrderTracking() {
@@ -44,8 +45,10 @@ export function OrderTracking() {
             year: 'numeric',
           }),
           config: configParts.join(' · ') || 'Custom handcrafted pizza',
+          quantity: data.quantity || 1,
+          deliveryDetails: data.deliveryDetails || null,
           total: data.totalAmount || data.totalPrice || 0,
-          paymentStatus: data.paymentStatus || 'Paid',
+          paymentStatus: data.paymentStatus || 'pending',
           orderStatus: data.orderStatus || 'Order Received',
           step,
         });
@@ -118,15 +121,17 @@ export function OrderTracking() {
               <div>
                 <span className="text-xs font-bold text-stone-400">PAYMENT</span>
                 <div className="mt-2">
-                  <StatusBadge tone={order.paymentStatus === "Paid" ? "success" : "neutral"}>
-                    {order.paymentStatus}
+                  <StatusBadge tone={getPaymentTone(order.paymentStatus)}>
+                    {formatPaymentStatus(order.paymentStatus)}
                   </StatusBadge>
                 </div>
               </div>
               <div>
                 <span className="text-xs font-bold text-stone-400">ORDER STATUS</span>
                 <div className="mt-2">
-                  <StatusBadge tone="warning">{order.orderStatus}</StatusBadge>
+                  <StatusBadge tone={getOrderStatusTone(order.orderStatus)}>
+                    {order.orderStatus}
+                  </StatusBadge>
                 </div>
               </div>
             </div>
@@ -144,7 +149,27 @@ export function OrderTracking() {
           </Card>
           <Card className="p-6 sm:p-8">
             <h2 className="font-display text-2xl font-bold">Pizza summary</h2>
-            <p className="mt-4 text-sm leading-7 text-stone-600">{order.config}</p>
+            <p className="mt-4 text-sm leading-7 text-stone-600">
+              {order.quantity > 1 ? `${order.quantity}× ` : ''}
+              {order.config}
+            </p>
+            {order.deliveryDetails?.address && (
+              <div className="mt-5 border-t border-stone-100 pt-4 text-sm text-stone-600">
+                <p>
+                  <b className="text-ink">Delivery address:</b> {order.deliveryDetails.address}
+                </p>
+                {order.deliveryDetails.phone && (
+                  <p className="mt-1">
+                    <b className="text-ink">Phone:</b> {order.deliveryDetails.phone}
+                  </p>
+                )}
+                {order.deliveryDetails.notes && (
+                  <p className="mt-1">
+                    <b className="text-ink">Notes:</b> {order.deliveryDetails.notes}
+                  </p>
+                )}
+              </div>
+            )}
           </Card>
         </div>
 
@@ -162,7 +187,7 @@ export function OrderTracking() {
             </div>
             <div className="mt-3 flex justify-between">
               <span className="text-stone-500">Payment</span>
-              <b>{order.paymentStatus}</b>
+              <b>{formatPaymentStatus(order.paymentStatus)}</b>
             </div>
           </div>
           <p className="mt-6 rounded-xl bg-stone-50 p-4 text-xs leading-5 text-stone-500">

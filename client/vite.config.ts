@@ -6,6 +6,27 @@ import net from 'node:net'
 
 import siteConfiguration from './.figma/make/site.json' with { type: 'json' }
 
+function getBackendPort(): number {
+  if (process.env.VITE_BACKEND_PORT) {
+    return parseInt(process.env.VITE_BACKEND_PORT, 10) || 5001
+  }
+  const serverEnvPath = path.resolve(import.meta.dirname, '../server/.env')
+  if (fs.existsSync(serverEnvPath)) {
+    const lines = fs.readFileSync(serverEnvPath, 'utf8').split('\n')
+    for (const line of lines) {
+      const trimmed = line.trim()
+      if (trimmed.startsWith('PORT=')) {
+        const parsed = parseInt(trimmed.slice('PORT='.length).trim(), 10)
+        if (!Number.isNaN(parsed) && parsed > 0) return parsed
+      }
+    }
+  }
+  return 5001
+}
+
+const BACKEND_PORT = getBackendPort()
+const BACKEND_URL = `http://localhost:${BACKEND_PORT}`
+
 const customLogger = createLogger()
 const originalError = customLogger.error.bind(customLogger)
 let lastProxyWarnTime = 0
@@ -17,7 +38,7 @@ customLogger.error = (msg, options) => {
       lastProxyWarnTime = now
       const summary = msg.split('\n')[0].replace(/\x1b\[[0-9;]*m/g, '').trim()
       console.warn(
-        `\x1b[33m[Vite Proxy Notice]\x1b[0m Backend at http://localhost:5001 is offline (${summary}). Run \x1b[1mnpm run dev\x1b[0m from project root.`
+        `\x1b[33m[Vite Proxy Notice]\x1b[0m Backend at ${BACKEND_URL} is offline (${summary}). Run \x1b[1mnpm run dev\x1b[0m from project root.`
       )
     }
     return
@@ -37,7 +58,7 @@ function backendReadinessBannerPlugin(): Plugin {
       const notifyOffline = () => {
         setTimeout(() => {
           server.config.logger.warn(
-            `\n\x1b[33m[NOTICE]\x1b[0m Backend server is not running on http://localhost:5001.\n` +
+            `\n\x1b[33m[NOTICE]\x1b[0m Backend server is not running on ${BACKEND_URL}.\n` +
             `         If you intended to run the full application (frontend + backend):\n` +
             `         ➜ Run \x1b[1mnpm run dev\x1b[0m from the project root directory.\n` +
             `         Or start backend independently: \x1b[1mcd server && npm run dev\x1b[0m\n`
@@ -51,7 +72,7 @@ function backendReadinessBannerPlugin(): Plugin {
       socket.on('error', () => {
         notifyOffline()
       })
-      socket.connect(5001, '127.0.0.1')
+      socket.connect(BACKEND_PORT, '127.0.0.1')
     },
   }
 }
@@ -87,7 +108,7 @@ export default defineConfig(({ mode }) => {
       port: parseInt(process.env.PORT || '5173'),
       proxy: {
         '/api': {
-          target: 'http://localhost:5001',
+          target: BACKEND_URL,
           changeOrigin: true,
           configure: (proxy) => {
             proxy.on('error', (_err, _req, res) => {
@@ -99,9 +120,9 @@ export default defineConfig(({ mode }) => {
                 res.end(
                   JSON.stringify({
                     success: false,
-                    message: 'Backend server is unreachable at http://localhost:5001. Please start the backend.',
+                    message: `Backend server is unreachable at ${BACKEND_URL}. Please start the backend.`,
                     error: 'BACKEND_UNAVAILABLE',
-                    target: 'http://localhost:5001',
+                    target: BACKEND_URL,
                   })
                 )
               }

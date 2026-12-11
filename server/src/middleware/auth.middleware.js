@@ -5,7 +5,7 @@ const Admin = require('../models/Admin.model');
 
 /**
  * Authentication middleware.
- * Verifies JWT from httpOnly cookie and attaches authenticated user/admin to req.user.
+ * Verifies JWT from httpOnly cookie, validates tokenVersion, and attaches account to req.user.
  */
 const requireAuth = async (req, res, next) => {
   const token = req.cookies && req.cookies.token;
@@ -29,6 +29,15 @@ const requireAuth = async (req, res, next) => {
     if (!account) {
       clearTokenCookie(res);
       return errorResponse(res, 'Account no longer exists.', 401);
+    }
+
+    if (
+      decoded.tokenVersion !== undefined
+      && account.tokenVersion !== undefined
+      && decoded.tokenVersion !== account.tokenVersion
+    ) {
+      clearTokenCookie(res);
+      return errorResponse(res, 'Session has been revoked. Please log in again.', 401);
     }
 
     req.user = account;

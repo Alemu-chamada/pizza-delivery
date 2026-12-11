@@ -11,7 +11,7 @@ const SEED_PIZZA_OPTIONS = [
     name: 'Thin Crust',
     description: 'Light, crunchy traditional Italian crust',
     basePrice: 150,
-    imageUrl: '/images/options/thin-crust.png',
+    imageUrl: '/images/options/.svg',
     isAvailable: true,
   },
   {
@@ -19,7 +19,7 @@ const SEED_PIZZA_OPTIONS = [
     name: 'Hand Tossed',
     description: 'Warm, soft and traditional thick crust',
     basePrice: 180,
-    imageUrl: '/images/options/hand-tossed.png',
+    imageUrl: '/images/options/.svg',
     isAvailable: true,
   },
   {
@@ -27,7 +27,7 @@ const SEED_PIZZA_OPTIONS = [
     name: 'Cheese Burst',
     description: 'Crust stuffed with hot molten cheese',
     basePrice: 250,
-    imageUrl: '/images/options/cheese-burst.png',
+    imageUrl: '/images/options/.svg',
     isAvailable: true,
   },
   {
@@ -35,7 +35,7 @@ const SEED_PIZZA_OPTIONS = [
     name: 'Pan Pizza',
     description: 'Fresh pan-baked dough with crispy golden edges',
     basePrice: 200,
-    imageUrl: '/images/options/pan-pizza.png',
+    imageUrl: '/images/options/.svg',
     isAvailable: true,
   },
   {
@@ -43,7 +43,7 @@ const SEED_PIZZA_OPTIONS = [
     name: 'Wheat Thin Crust',
     description: 'Healthy whole wheat thin crust',
     basePrice: 220,
-    imageUrl: '/images/options/wheat-crust.png',
+    imageUrl: '/images/options/.svg',
     isAvailable: true,
   },
 
@@ -53,7 +53,7 @@ const SEED_PIZZA_OPTIONS = [
     name: 'Classic Tomato Herb',
     description: 'Rich Italian sun-ripened tomato sauce with herbs',
     basePrice: 50,
-    imageUrl: '/images/options/classic-tomato.png',
+    imageUrl: '/images/options/.svg',
     isAvailable: true,
   },
   {
@@ -61,7 +61,7 @@ const SEED_PIZZA_OPTIONS = [
     name: 'Spicy Red Marinara',
     description: 'Bold and fiery red marinara with crushed chili',
     basePrice: 60,
-    imageUrl: '/images/options/spicy-marinara.png',
+    imageUrl: '/images/options/.svg',
     isAvailable: true,
   },
   {
@@ -69,7 +69,7 @@ const SEED_PIZZA_OPTIONS = [
     name: 'Creamy Garlic Parmesan',
     description: 'Velvety garlic white sauce infused with parmesan',
     basePrice: 80,
-    imageUrl: '/images/options/creamy-garlic.png',
+    imageUrl: '/images/options/.svg',
     isAvailable: true,
   },
   {
@@ -77,7 +77,7 @@ const SEED_PIZZA_OPTIONS = [
     name: 'Smoky BBQ Sauce',
     description: 'Sweet and tangy hickory smoked barbecue sauce',
     basePrice: 70,
-    imageUrl: '/images/options/smoky-bbq.png',
+    imageUrl: '/images/options/.svg',
     isAvailable: true,
   },
   {
@@ -85,7 +85,7 @@ const SEED_PIZZA_OPTIONS = [
     name: 'Basil Pesto',
     description: 'Fragrant fresh basil, pine nuts, and extra virgin olive oil',
     basePrice: 90,
-    imageUrl: '/images/options/basil-pesto.png',
+    imageUrl: '/images/options/.svg',
     isAvailable: true,
   },
 
@@ -95,7 +95,7 @@ const SEED_PIZZA_OPTIONS = [
     name: 'Mozzarella',
     description: 'Classic stretchy Italian mozzarella',
     basePrice: 80,
-    imageUrl: '/images/options/mozzarella.png',
+    imageUrl: '/images/options/.svg',
     isAvailable: true,
   },
   {
@@ -103,7 +103,7 @@ const SEED_PIZZA_OPTIONS = [
     name: 'Cheddar',
     description: 'Aged sharp golden cheddar',
     basePrice: 90,
-    imageUrl: '/images/options/cheddar.png',
+    imageUrl: '/images/options/.svg',
     isAvailable: true,
   },
   {
@@ -111,7 +111,7 @@ const SEED_PIZZA_OPTIONS = [
     name: 'Parmesan',
     description: 'Sharp and nutty finely grated parmesan',
     basePrice: 100,
-    imageUrl: '/images/options/parmesan.png',
+    imageUrl: '/images/options/.svg',
     isAvailable: true,
   },
   {
@@ -119,7 +119,7 @@ const SEED_PIZZA_OPTIONS = [
     name: 'Ricotta',
     description: 'Light, creamy, and mildly sweet fresh cheese',
     basePrice: 110,
-    imageUrl: '/images/options/ricotta.png',
+    imageUrl: '/images/options/.svg',
     isAvailable: true,
   },
 
@@ -129,7 +129,7 @@ const SEED_PIZZA_OPTIONS = [
     name: 'Crisp Bell Peppers',
     description: 'Fresh green, red, and yellow bell pepper slices',
     basePrice: 40,
-    imageUrl: '/images/options/bell-peppers.png',
+    imageUrl: '/images/options/.svg',
     isAvailable: true,
   },
   {
@@ -137,7 +137,7 @@ const SEED_PIZZA_OPTIONS = [
     name: 'Sliced Mushrooms',
     description: 'Earthy button mushrooms freshly sliced',
     basePrice: 50,
-    imageUrl: '/images/options/mushrooms.png',
+    imageUrl: '/images/options/.svg',
     isAvailable: true,
   },
   {
@@ -145,7 +145,7 @@ const SEED_PIZZA_OPTIONS = [
     name: 'Red Onions',
     description: 'Sweet red onion rings',
     basePrice: 30,
-    imageUrl: '/images/options/red-onions.png',
+    imageUrl: '/images/options/.svg',
     isAvailable: true,
   },
   {
@@ -153,7 +153,7 @@ const SEED_PIZZA_OPTIONS = [
     name: 'Black Olives',
     description: 'Tender pitted Spanish black olives',
     basePrice: 60,
-    imageUrl: '/images/options/black-olives.png',
+    imageUrl: '/images/options/.svg',
     isAvailable: true,
   },
   {
@@ -161,7 +161,7 @@ const SEED_PIZZA_OPTIONS = [
     name: 'Golden Sweet Corn',
     description: 'Juicy golden sweet corn kernels',
     basePrice: 40,
-    imageUrl: '/images/options/sweet-corn.png',
+    imageUrl: '/images/options/.svg',
     isAvailable: true,
   },
   {
@@ -169,7 +169,7 @@ const SEED_PIZZA_OPTIONS = [
     name: 'Jalapenos',
     description: 'Spicy pickled green jalapeno slices',
     basePrice: 50,
-    imageUrl: '/images/options/jalapenos.png',
+    imageUrl: '/images/options/.svg',
     isAvailable: true,
   },
   {
@@ -177,7 +177,7 @@ const SEED_PIZZA_OPTIONS = [
     name: 'Fresh Tomatoes',
     description: 'Diced juicy Roma tomatoes',
     basePrice: 30,
-    imageUrl: '/images/options/fresh-tomatoes.png',
+    imageUrl: '/images/options/.svg',
     isAvailable: true,
   },
 ];

@@ -5,9 +5,11 @@ import { Card, Badge, Button, Loader, StatusBadge } from '../components/common/U
 import { useAuth } from '../context/AuthContext';
 import * as ordersApi from '../api/orders.api';
 
+const isTestGateway = import.meta.env.VITE_PAYMENT_MODE === 'test';
+
 const paymentStates = {
-  creating: ["Creating checkout", "Connecting to Chapa secure test gateway."],
-  redirecting: ["Redirecting to Chapa", "Opening Chapa secure test checkout."],
+  creating: ["Creating checkout", "Connecting to Chapa secure payment gateway."],
+  redirecting: ["Redirecting to Chapa", "Opening Chapa secure checkout."],
   verifying: ["Verifying payment", "Authoritatively confirming payment with Chapa."],
 };
 
@@ -18,6 +20,8 @@ export function Payment() {
   const { isAuthenticated } = useAuth();
 
   const selections = location.state?.selections;
+  const quantity = location.state?.quantity || 1;
+  const deliveryDetails = location.state?.deliveryDetails || {};
   const initialTotal = location.state?.total || 0;
 
   const txRefParam = params.get("tx_ref") || params.get("trx_ref") || params.get("txRef");
@@ -125,6 +129,8 @@ export function Payment() {
           sauce: selections.sauce,
           cheese: selections.cheese,
           vegetables: selections.vegetables || [],
+          quantity,
+          deliveryDetails,
         });
 
         if (!res?.success || !res?.data) {
@@ -219,7 +225,7 @@ export function Payment() {
           <Loader />
         </span>
         <div className="mt-4">
-          <Badge>Chapa Secure Checkout · Test Mode</Badge>
+          <Badge>{isTestGateway ? 'Chapa Secure Checkout · Test Mode' : 'Chapa Secure Checkout'}</Badge>
         </div>
         <h1 className="mt-5 font-display text-3xl font-bold">{content[0]}</h1>
         <p className="mt-3 text-sm leading-6 text-stone-600">{content[1]}</p>
@@ -248,8 +254,9 @@ export function Payment() {
         )}
 
         <div className="mt-7 rounded-2xl bg-stone-50 p-4 text-left text-xs leading-5 text-stone-500">
-          Payment is authoritatively processed in Ethiopian Birr (ETB) through Chapa Test Gateway.
-          Please complete your simulation on the Chapa hosted page.
+          {isTestGateway
+            ? 'Payment is authoritatively processed in Ethiopian Birr (ETB) through Chapa Test Gateway. Please complete your simulation on the Chapa hosted page.'
+            : 'Payment is authoritatively processed in Ethiopian Birr (ETB) through Chapa Secure Gateway. Please complete your payment on the Chapa hosted page.'}
         </div>
       </Card>
     </main>

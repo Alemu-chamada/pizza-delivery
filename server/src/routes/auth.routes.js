@@ -5,10 +5,11 @@ const authController = require('../controllers/auth.controller');
 const validate = require('../middleware/validate.middleware');
 const requireAuth = require('../middleware/auth.middleware');
 const asyncHandler = require('../utils/asyncHandler');
+const { PASSWORD_MIN_LENGTH } = require('../config/constants');
 
 const router = express.Router();
 
-// Rate limiter for auth endpoints (strict in production, permissive in dev/test)
+// Rate limiter for sensitive auth endpoints only (not /me or /logout)
 const authLimiter = rateLimit({
   windowMs: 15 * 60 * 1000,
   max: process.env.NODE_ENV === 'production' ? 15 : 500,
@@ -22,17 +23,16 @@ const authLimiter = rateLimit({
   legacyHeaders: false,
 });
 
-router.use(authLimiter);
-
 // 1. Customer Registration
 router.post(
   '/register',
+  authLimiter,
   validate([
     body('name').trim().notEmpty().withMessage('Name is required'),
     body('email').isEmail().withMessage('Valid email is required'),
     body('password')
-      .isLength({ min: 6 })
-      .withMessage('Password must be at least 6 characters'),
+      .isLength({ min: PASSWORD_MIN_LENGTH })
+      .withMessage(`Password must be at least ${PASSWORD_MIN_LENGTH} characters`),
   ]),
   asyncHandler(authController.register),
 );
@@ -40,6 +40,7 @@ router.post(
 // 2. Email Verification (6-digit Code & Token Support)
 router.post(
   '/verify-code',
+  authLimiter,
   validate([
     body('email').isEmail().withMessage('Valid email is required'),
     body('code')
@@ -53,6 +54,7 @@ router.post(
 
 router.post(
   '/verify-email',
+  authLimiter,
   validate([
     body('email').isEmail().withMessage('Valid email is required'),
     body('code')
@@ -66,6 +68,7 @@ router.post(
 
 router.post(
   '/resend-code',
+  authLimiter,
   validate([
     body('email').isEmail().withMessage('Valid email is required'),
   ]),
@@ -74,6 +77,7 @@ router.post(
 
 router.get(
   '/verify-email',
+  authLimiter,
   validate([
     query('token').optional(),
     query('code').optional(),
@@ -85,6 +89,7 @@ router.get(
 // 3. Customer Login
 router.post(
   '/login',
+  authLimiter,
   validate([
     body('email').isEmail().withMessage('Valid email is required'),
     body('password').notEmpty().withMessage('Password is required'),
@@ -95,6 +100,7 @@ router.post(
 // 4. Admin Login
 router.post(
   '/admin-login',
+  authLimiter,
   validate([
     body('email').isEmail().withMessage('Valid email is required'),
     body('password').notEmpty().withMessage('Password is required'),
@@ -111,6 +117,7 @@ router.post('/admin-logout', requireAuth, asyncHandler(authController.adminLogou
 // 7. Forgot Password
 router.post(
   '/forgot-password',
+  authLimiter,
   validate([
     body('email').isEmail().withMessage('Valid email is required'),
   ]),
@@ -120,16 +127,17 @@ router.post(
 // 8. Reset Password
 router.post(
   '/reset-password',
+  authLimiter,
   validate([
     body('token').notEmpty().withMessage('Reset token is required'),
     body('password')
-      .isLength({ min: 6 })
-      .withMessage('Password must be at least 6 characters'),
+      .isLength({ min: PASSWORD_MIN_LENGTH })
+      .withMessage(`Password must be at least ${PASSWORD_MIN_LENGTH} characters`),
   ]),
   asyncHandler(authController.resetPassword),
 );
 
-// 9. Current User Profile
+// 9. Current User Profile (not subject to strict authLimiter)
 router.get('/me', requireAuth, asyncHandler(authController.getMe));
 
 // 10. Google OAuth 2.0 / OpenID Connect (Customer-Only)
@@ -137,6 +145,7 @@ router.get('/google', asyncHandler(authController.initiateGoogleAuth));
 router.get('/google/callback', asyncHandler(authController.googleAuthCallback));
 router.post(
   '/google',
+  authLimiter,
   validate([
     body('idToken').optional().isString(),
     body('credential').optional().isString(),

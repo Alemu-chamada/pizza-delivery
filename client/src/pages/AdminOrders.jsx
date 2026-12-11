@@ -3,6 +3,7 @@ import { useSearchParams } from 'react-router-dom';
 import { AlertCircle, ArrowRight } from 'lucide-react';
 import { AdminLayout } from '../components/layout/AdminLayout';
 import { Card, Input, Button, StatusBadge, Toast, Loader } from '../components/common/UI';
+import { formatPaymentStatus, getPaymentTone, getOrderStatusTone, isPaidStatus } from '../utils/formatters';
 import * as adminApi from '../api/admin.api';
 
 export function AdminOrders() {
@@ -52,7 +53,8 @@ export function AdminOrders() {
               day: 'numeric',
               year: 'numeric',
             }),
-            config: configParts.join(' · ') || 'Custom pizza',
+            config: `${(order.quantity || 1) > 1 ? `${order.quantity}× ` : ''}${configParts.join(' · ') || 'Custom pizza'}`,
+            deliveryDetails: order.deliveryDetails || null,
             total: order.totalPrice,
             paymentStatus: order.paymentStatus,
             orderStatus: order.orderStatus,
@@ -192,22 +194,35 @@ export function AdminOrders() {
                 </div>
                 <div>
                   <p className="text-sm leading-6 text-stone-600">{order.config}</p>
+                  {order.deliveryDetails?.address && (
+                    <p className="mt-1 text-xs text-stone-500">
+                      Deliver to: {order.deliveryDetails.address}
+                      {order.deliveryDetails.phone ? ` · ${order.deliveryDetails.phone}` : ''}
+                    </p>
+                  )}
                   <div className="mt-3 flex flex-wrap items-center gap-2">
                     <span className="mr-2 font-bold">{Number(order.total).toFixed(2)} ETB</span>
                     <span className="text-xs text-stone-400">Payment</span>
-                    <StatusBadge tone={order.paymentStatus === "Paid" ? "success" : "neutral"}>
-                      {order.paymentStatus}
+                    <StatusBadge tone={getPaymentTone(order.paymentStatus)}>
+                      {formatPaymentStatus(order.paymentStatus)}
                     </StatusBadge>
                     <span className="ml-2 text-xs text-stone-400">Order</span>
-                    <StatusBadge tone="warning">{order.orderStatus}</StatusBadge>
+                    <StatusBadge tone={getOrderStatusTone(order.orderStatus)}>
+                      {order.orderStatus}
+                    </StatusBadge>
                   </div>
                 </div>
                 <Button
-                  disabled={order.step >= 2}
+                  disabled={order.step >= 2 || !isPaidStatus(order.paymentStatus)}
                   onClick={() => setConfirming(order)}
+                  title={!isPaidStatus(order.paymentStatus) ? 'Cannot advance unpaid order' : undefined}
                 >
-                  {order.step >= 2 ? "Final stage" : "Advance status"}
-                  {order.step < 2 && <ArrowRight size={15} />}
+                  {order.step >= 2
+                    ? "Final stage"
+                    : !isPaidStatus(order.paymentStatus)
+                    ? "Awaiting payment"
+                    : "Advance status"}
+                  {order.step < 2 && isPaidStatus(order.paymentStatus) && <ArrowRight size={15} />}
                 </Button>
               </div>
             </Card>

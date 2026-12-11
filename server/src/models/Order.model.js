@@ -40,6 +40,29 @@ const orderSchema = new mongoose.Schema({
     required: [true, 'Total price is required'],
     min: [0, 'Total price cannot be negative'],
   },
+  quantity: {
+    type: Number,
+    default: 1,
+    min: [1, 'Quantity must be at least 1'],
+    max: [20, 'Maximum 20 pizzas per order'],
+  },
+  deliveryDetails: {
+    address: {
+      type: String,
+      default: '',
+      trim: true,
+    },
+    phone: {
+      type: String,
+      default: '',
+      trim: true,
+    },
+    notes: {
+      type: String,
+      default: '',
+      trim: true,
+    },
+  },
   currency: {
     type: String,
     default: 'ETB',

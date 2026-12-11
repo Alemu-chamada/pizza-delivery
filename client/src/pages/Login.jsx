@@ -67,6 +67,8 @@ export function Login() {
               state: {
                 selections: location.state?.selections,
                 options: location.state?.options,
+                quantity: location.state?.quantity,
+                deliveryDetails: location.state?.deliveryDetails,
               },
             });
           }

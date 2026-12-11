@@ -1,0 +1,12 @@
+node_modules
+client/node_modules
+server/node_modules
+client/dist
+.git
+.env
+server/.env
+client/.env
+*.log
+server/*.log
+cookies.txt
+client_secret*.json

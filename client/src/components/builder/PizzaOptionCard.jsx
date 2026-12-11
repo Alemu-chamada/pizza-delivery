@@ -16,8 +16,12 @@ export function PizzaOptionCard({ option, selected, onSelect, multiple = false }
     >
       <div className="relative aspect-[16/10] overflow-hidden">
         <img
-          src={option.image}
+          src={option.image || '/images/options/default-pizza.svg'}
           alt={option.name}
+          onError={(e) => {
+            e.currentTarget.onerror = null;
+            e.currentTarget.src = '/images/options/default-pizza.svg';
+          }}
           className="h-full w-full object-cover transition duration-500 group-hover:scale-105"
         />
         <span className="absolute inset-0 bg-gradient-to-t from-black/30 to-transparent" />

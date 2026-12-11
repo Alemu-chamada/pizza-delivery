@@ -41,7 +41,7 @@ export function Register() {
     const x = {};
     if (!form.name.trim()) x.name = "Please enter your name.";
     if (!/\S+@\S+\.\S+/.test(form.email)) x.email = "Enter a valid email address.";
-    if (form.password.length < 6) x.password = "Password must be at least 6 characters.";
+    if (form.password.length < 8) x.password = "Password must be at least 8 characters.";
     if (form.password !== form.confirm) x.confirm = "Passwords do not match.";
     setErrors(x);
 

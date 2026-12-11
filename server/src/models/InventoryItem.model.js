@@ -36,6 +36,10 @@ const inventoryItemSchema = new mongoose.Schema({
     required: [true, 'Linked pizza option is required'],
     unique: true,
   },
+  lastLowStockAlertAt: {
+    type: Date,
+    default: null,
+  },
   updatedAt: {
     type: Date,
     default: Date.now,

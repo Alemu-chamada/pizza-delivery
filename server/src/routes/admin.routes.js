@@ -6,6 +6,10 @@ const {
   updateInventoryItem,
   getAllOrders,
   updateOrderStatus,
+  getAllOptionsAdmin,
+  createPizzaOption,
+  updatePizzaOption,
+  deletePizzaOption,
 } = require('../controllers/admin.controller');
 
 const router = express.Router();
@@ -13,7 +17,6 @@ const router = express.Router();
 /**
  * All admin routes require authentication and an active admin role.
  * Customer JWTs and unauthenticated requests are strictly rejected.
- * Plan Reference: project_plan.md §4.2, §10.4 (FR-A02)
  */
 router.use(requireAuth, requireAdmin);
 
@@ -24,5 +27,11 @@ router.patch('/inventory/:itemId', updateInventoryItem);
 // Order management routes
 router.get('/orders', getAllOrders);
 router.patch('/orders/:orderId/status', updateOrderStatus);
+
+// Pizza options management routes
+router.get('/options', getAllOptionsAdmin);
+router.post('/options', createPizzaOption);
+router.patch('/options/:optionId', updatePizzaOption);
+router.delete('/options/:optionId', deletePizzaOption);
 
 module.exports = router;

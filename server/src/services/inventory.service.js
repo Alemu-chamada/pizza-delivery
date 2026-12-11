@@ -9,16 +9,17 @@ const EmailService = require('./email.service');
  */
 
 /**
- * Checks if sufficient stock (currentStock >= 1) exists for all requested pizza option IDs.
+ * Checks if sufficient stock (currentStock >= quantity) exists for all requested pizza option IDs.
  * @param {Array<string|mongoose.Types.ObjectId>} optionIds - Array of PizzaOption ObjectIds.
+ * @param {number} [quantity=1] - Quantity of pizzas in the order.
  * @returns {Promise<{ available: boolean, missingItem?: string }>}
  */
-const checkStock = async (optionIds) => {
+const checkStock = async (optionIds, quantity = 1) => {
+  const requiredQty = Math.max(1, Number(quantity) || 1);
   if (!optionIds || optionIds.length === 0) {
     return { available: true };
   }
 
-  // Find all corresponding inventory items
   const inventoryItems = await InventoryItem.find({
     linkedPizzaOption: { $in: optionIds },
   });
@@ -33,7 +34,6 @@ const checkStock = async (optionIds) => {
     const invItem = inventoryMap.get(idStr);
 
     if (!invItem) {
-      // Look up PizzaOption name for descriptive error message if possible
       // eslint-disable-next-line no-await-in-loop
       const option = await PizzaOption.findById(idStr);
       return {
@@ -42,7 +42,7 @@ const checkStock = async (optionIds) => {
       };
     }
 
-    if (invItem.currentStock < 1) {
+    if (invItem.currentStock < requiredQty) {
       return {
         available: false,
         missingItem: invItem.name,
@@ -54,16 +54,18 @@ const checkStock = async (optionIds) => {
 };
 
 /**
- * Decrements currentStock by 1 for each option in optionIds.
- * Guards against negative stock using conditional query { currentStock: { $gte: 1 } }.
+ * Decrements currentStock by quantity for each option in optionIds.
+ * Guards against negative stock using conditional query { currentStock: { $gte: requiredQty } }.
  * In transaction mode (session !== null), throws on failure to trigger rollback.
  * In fallback mode (session === null), logs compensating alert and notifies admin per §9.7.
  * @param {Array<string|mongoose.Types.ObjectId>} optionIds - Distinct PizzaOption ObjectIds.
  * @param {mongoose.ClientSession|null} session - Active Mongoose transaction session (or null).
  * @param {string|mongoose.Types.ObjectId|null} orderId - Confirmed Order ID for fallback tracing.
+ * @param {number} [quantity=1] - Units to decrement per ingredient.
  * @returns {Promise<Array<Object>>} Array of updated InventoryItem documents.
  */
-const decrementStock = async (optionIds, session = null, orderId = null) => {
+const decrementStock = async (optionIds, session = null, orderId = null, quantity = 1) => {
+  const requiredQty = Math.max(1, Number(quantity) || 1);
   if (!optionIds || optionIds.length === 0) {
     return [];
   }
@@ -81,10 +83,10 @@ const decrementStock = async (optionIds, session = null, orderId = null) => {
     const updated = await InventoryItem.findOneAndUpdate(
       {
         linkedPizzaOption: optionId,
-        currentStock: { $gte: 1 },
+        currentStock: { $gte: requiredQty },
       },
       {
-        $inc: { currentStock: -1 },
+        $inc: { currentStock: -requiredQty },
         $set: { updatedAt: new Date() },
       },
       queryOptions,
@@ -95,7 +97,6 @@ const decrementStock = async (optionIds, session = null, orderId = null) => {
       if (session) {
         throw new Error(errorMsg);
       } else {
-        // Compensating write fallback per §9.7: log entry + email alert
         console.error(
           `[COMPENSATING FALLBACK] Failed to decrement inventory for option ${optionId} on confirmed order ${orderId || 'unknown'}: ${errorMsg}`,
         );

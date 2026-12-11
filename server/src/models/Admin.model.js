@@ -27,6 +27,10 @@ const adminSchema = new mongoose.Schema({
     enum: ['admin'],
     default: 'admin',
   },
+  tokenVersion: {
+    type: Number,
+    default: 0,
+  },
   createdAt: {
     type: Date,
     default: Date.now,
