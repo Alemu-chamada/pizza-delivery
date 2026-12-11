@@ -1,473 +1,372 @@
-# 🍕 Pizza Delivery Full-Stack Application
+# 🍕 MannaCrust — Full-Stack Artisan Pizza Delivery Platform
 
 <p align="center">
-  <img src="https://img.shields.io/badge/Oasis%20Infobyte-Level%203%20Task%201-FF5722?style=for-the-badge&logo=target&logoColor=white" alt="Oasis Infobyte Level 3 Task 1" />
-  <img src="https://img.shields.io/badge/Tests-132%2F132%20PASS-2EA44F?style=for-the-badge&logo=jest&logoColor=white" alt="132/132 Tests Passing" />
-  <img src="https://img.shields.io/badge/Code%20Style-Airbnb%20ESLint-4B32C3?style=for-the-badge&logo=eslint&logoColor=white" alt="ESLint Airbnb Base" />
-  <img src="https://img.shields.io/badge/Currency-ETB%20(Ethiopian%20Birr)-009688?style=for-the-badge&logo=cashapp&logoColor=white" alt="ETB Currency" />
+  <img src="https://img.shields.io/badge/Frontend-React%2018%20%7C%20Vite%208%20%7C%20Tailwind%20CSS-61DAFB?style=for-the-badge&logo=react&logoColor=black" alt="React 18 and Vite 8" />
+  <img src="https://img.shields.io/badge/Backend-Node.js%2020%2B%20%7C%20Express%204-339933?style=for-the-badge&logo=nodedotjs&logoColor=white" alt="Node.js and Express 4" />
+  <img src="https://img.shields.io/badge/Database-MongoDB%20%7C%20Mongoose%208-47A248?style=for-the-badge&logo=mongodb&logoColor=white" alt="MongoDB and Mongoose 8" />
+  <img src="https://img.shields.io/badge/Tests-139%2F139%20Passing-2EA44F?style=for-the-badge&logo=jest&logoColor=white" alt="139 of 139 Tests Passing" />
 </p>
 
 <p align="center">
-  <img src="https://img.shields.io/badge/Frontend-React%2018%20%7C%20Vite%205%20%7C%20TailwindCSS-61DAFB?style=flat-square&logo=react&logoColor=black" alt="React 18 & Vite" />
-  <img src="https://img.shields.io/badge/Backend-Node.js%2020%20%7C%20Express%204-339933?style=flat-square&logo=nodedotjs&logoColor=white" alt="Node & Express" />
-  <img src="https://img.shields.io/badge/Database-MongoDB%20Atlas%20%7C%20Mongoose%208-47A248?style=flat-square&logo=mongodb&logoColor=white" alt="MongoDB Atlas" />
-  <img src="https://img.shields.io/badge/Auth-Google%20OAuth%202.0%20%7C%20JWT%20Cookie-4285F4?style=flat-square&logo=google&logoColor=white" alt="Google OAuth & JWT" />
-  <img src="https://img.shields.io/badge/Payment-Chapa%20Gateway%20(Test%20Mode)-7952B3?style=flat-square&logo=creditcard&logoColor=white" alt="Chapa Gateway" />
-  <img src="https://img.shields.io/badge/Email-Brevo%20SMTP%20Relay-0B99FF?style=flat-square&logo=maildotru&logoColor=white" alt="Brevo SMTP Relay" />
+  <img src="https://img.shields.io/badge/Edge%20Frontend-Cloudflare%20Workers%20Assets-F38020?style=flat-square&logo=cloudflare&logoColor=white" alt="Cloudflare Workers Static Assets" />
+  <img src="https://img.shields.io/badge/Containers-Docker%20%26%20Compose-2496ED?style=flat-square&logo=docker&logoColor=white" alt="Docker and Compose" />
+  <img src="https://img.shields.io/badge/Payments-Chapa%20API%20(ETB)-7952B3?style=flat-square&logo=contactlesspayment&logoColor=white" alt="Chapa ETB Payments" />
+  <img src="https://img.shields.io/badge/Auth-JWT%20httpOnly%20%7C%20Google%20OAuth%202.0-4285F4?style=flat-square&logo=google&logoColor=white" alt="JWT and Google OAuth 2.0" />
+  <img src="https://img.shields.io/badge/CI-GitHub%20Actions-2088FF?style=flat-square&logo=githubactions&logoColor=white" alt="GitHub Actions CI" />
 </p>
 
-> **Oasis Infobyte Student Internship Program (OIB-SIP)**  
-> **Track:** Web Development and Designing  
-> **Level:** Level 3 — Task 1: Pizza Delivery Application  
-> **Architecture:** Decoupled Monorepo (React Client + Node.js/Express Server + MongoDB Atlas)
+**MannaCrust** is a decoupled full-stack pizza customization, ordering, and kitchen operations platform built with **React 18**, **Vite 8**, **Express 4**, and **MongoDB**. It features server-authoritative pricing in **Ethiopian Birr (ETB)**, **Chapa** payment verification with HMAC webhooks, **Google OAuth 2.0**, real-time order tracking, atomic inventory management, and automated low-stock alerting.
 
 ---
 
-## 📌 Executive Overview
+## Table of Contents
 
-The **Pizza Delivery Full-Stack Application** is a production-grade web application engineered to fulfill all Level 3 Task 1 requirements specified by the Oasis Infobyte internship program.
-
-The application delivers an end-to-end e-commerce experience:
-1. **Customer Journey:** Account registration with email verification code, Google OAuth 2.0 / OpenID Connect single sign-on, secure cookie-based JWT authentication, interactive 4-step custom pizza builder, server-authoritative dynamic pricing in Ethiopian Birr (ETB), Chapa test-mode payment gateway integration, order confirmation, and real-time order status tracking with a 3-stage visual progress stepper.
-2. **Administrative Control:** Dedicated isolated login, real-time inventory management with low-stock badges, manual stock adjustments, order management with immediate order lifecycle updates (`Order Received` → `In Kitchen` → `Sent to Delivery`), and an automated `node-cron` low-stock email alert system.
+- [Architecture Overview](#-architecture-overview)
+- [Core Capabilities & Production Hardening](#-core-capabilities--production-hardening)
+- [Technology Stack](#-technology-stack)
+- [Project Structure](#-project-structure)
+- [API Reference Summary](#-api-reference-summary)
+- [Environment Configuration](#-environment-configuration)
+- [Local Development](#-local-development)
+- [Production Deployment](#-production-deployment)
+- [Testing, Linting & CI](#-testing-linting--ci)
+- [License](#-license)
 
 ---
 
-## 🏗️ System Architecture & Data Flow
+## 🏗 Architecture Overview
 
 ```mermaid
 flowchart TB
-    subgraph ClientLayer["🖥️ Frontend Client (React 18 + Vite + Tailwind CSS)"]
-        UI["User Portal / Pizza Builder"]
-        AdminUI["Admin Dashboard & Inventory"]
-        AuthCtx["AuthContext (JWT in httpOnly Cookie)"]
-        Tracker["Order Tracking Hook (5s HTTP Poller)"]
+    subgraph EdgeClient["Frontend SPA (client/ — Cloudflare Workers Static Assets / Vite)"]
+        UI["Customer Portal & 4-Step Pizza Builder"]
+        AdminUI["Admin Portal (/admin, Inventory & Orders)"]
+        AxiosClient["Axios Client (withCredentials: true)"]
+        Poller["Order Status Poller (5s Interval)"]
     end
 
-    subgraph ServerLayer["⚙️ Backend API Server (Node.js 20 + Express.js 4)"]
-        Router["Express Router & Security Middleware\n(Helmet, CORS, CookieParser, Morgan)"]
-        AuthCtrl["Auth Controller\n(Local + Google OAuth 2.0)"]
-        PizzaCtrl["Pizza Options Controller\n(5 Bases, 5 Sauces, 4 Cheeses, 7 Vegs)"]
-        OrderCtrl["Order & Payment Controller\n(Authoritative ETB Pricing & Tx Verification)"]
-        AdminCtrl["Admin Controller\n(Stock Adjustment & Status Management)"]
-        CronJob["node-cron Scheduler\n(Periodic Low-Stock Checker)"]
+    subgraph ApiServer["Express API Server (server/ — Node.js 20+)"]
+        Security["Helmet CSP + CORS Allowlist + Rate Limiters + Request ID"]
+        AuthCtrl["Auth Controller (JWT + Google OAuth 2.0)"]
+        OptionsCtrl["Pizza Options Controller (Catalog & Stock Status)"]
+        OrderCtrl["Order Controller (Authoritative ETB Pricing & Chapa Verify)"]
+        AdminCtrl["Admin Controller (Inventory, Menu CRUD & Order Lifecycle)"]
+        CronJob["node-cron Low-Stock Alert Job (Cooldown Protected)"]
     end
 
-    subgraph DataLayer["🗄️ Database Layer (MongoDB Atlas / Mongoose 8)"]
-        Users[("Users Collection\n(Customers & OAuth IDs)")]
-        Admins[("Admins Collection\n(Role-Protected Accounts)")]
-        Options[("PizzaOptions Collection\n(Ingredients & Base Prices)")]
-        Inventory[("InventoryItems Collection\n(Stock Levels & Thresholds)")]
-        Orders[("Orders Collection\n(Lifecycle & Payment State)")]
+    subgraph DataLayer["MongoDB (Atlas / Replica Set rs0)"]
+        Users[("Users")]
+        Admins[("Admins")]
+        PizzaOptions[("PizzaOptions")]
+        Inventory[("InventoryItems")]
+        Orders[("Orders")]
     end
 
-    subgraph ExternalServices["🌐 External Integrated Services"]
-        GoogleOAuth["Google Cloud Identity\n(OAuth 2.0 / OpenID Connect)"]
-        ChapaGW["Chapa Payment Gateway\n(Hosted Test Checkout in ETB)"]
-        BrevoSMTP["Brevo SMTP Relay\n(Verification Codes & Low-Stock Alerts)"]
+    subgraph External["External Integrations"]
+        Google["Google OAuth 2.0"]
+        Chapa["Chapa Gateway (ETB)"]
+        SMTP["SMTP Relay (Brevo / Nodemailer)"]
     end
 
-    UI -->|"API Requests (with Credentials)"| Router
-    AdminUI -->|"Admin API Requests"| Router
-    Tracker -->|"GET /api/orders/:id/status"| Router
+    UI & AdminUI --> AxiosClient
+    Poller --> AxiosClient
+    AxiosClient -->|"HTTPS JSON + httpOnly Cookie"| Security
+    Security --> AuthCtrl & OptionsCtrl & OrderCtrl & AdminCtrl
 
-    Router --> AuthCtrl
-    Router --> PizzaCtrl
-    Router --> OrderCtrl
-    Router --> AdminCtrl
+    AuthCtrl <--> Google
+    AuthCtrl --> SMTP
+    AuthCtrl <--> Users & Admins
 
-    AuthCtrl <-->|"Verify OAuth Token"| GoogleOAuth
-    AuthCtrl <-->|"Read/Write User Profiles"| Users
-    AuthCtrl -->|"Dispatch 6-Digit Codes"| BrevoSMTP
+    OptionsCtrl <--> PizzaOptions & Inventory
 
-    PizzaCtrl <-->|"Query Ingredients"| Options
-    PizzaCtrl <-->|"Read Stock Availability"| Inventory
+    OrderCtrl <--> Chapa
+    OrderCtrl <--> Orders & Inventory
 
-    OrderCtrl <-->|"Initialize / Verify Transaction"| ChapaGW
-    OrderCtrl <-->|"Write Order & Atomic Decrement"| Orders
-    OrderCtrl <-->|"Atomic Stock Decrement"| Inventory
-
-    AdminCtrl <-->|"Manage Stock Levels"| Inventory
-    AdminCtrl <-->|"Update Order Lifecycle"| Orders
-    AdminCtrl <-->|"Authenticate Admin"| Admins
-
-    CronJob -->|"Check stock < threshold"| Inventory
-    CronJob -->|"Send Low-Stock Warning"| BrevoSMTP
+    AdminCtrl <--> Admins & Inventory & PizzaOptions & Orders
+    CronJob -->|"Reads stock < threshold"| Inventory
+    CronJob -->|"Sends alert emails"| SMTP
 ```
 
----
-
-## 🔄 End-to-End User Journeys
-
-### 1. Customer Customization, Payment & Tracking Flow
+### Order, Payment & Atomic Fulfillment Flow
 
 ```mermaid
 sequenceDiagram
     autonumber
-    actor Customer as 👤 Customer
-    participant React as 🖥️ React Client
-    participant Express as ⚙️ Express Backend
-    participant Chapa as 💳 Chapa Gateway
-    participant DB as 🗄️ MongoDB Atlas
+    actor Customer
+    participant Client as React SPA (client/)
+    participant API as Express API (server/)
+    participant Chapa as Chapa API
+    participant DB as MongoDB
 
-    Customer->>React: Register / Login (or Continue with Google)
-    React->>Express: POST /api/auth/login or /api/auth/google
-    Express->>DB: Validate customer & issue JWT
-    Express-->>React: Set httpOnly, Secure cookie
-    Customer->>React: Select 4 ingredients (Base, Sauce, Cheese, Vegetables)
-    Customer->>React: Click "Proceed to Payment"
-    React->>Express: POST /api/orders/create-order
-    Express->>DB: Authoritatively compute ETB price & check stock
-    Express->>Chapa: POST /v1/transaction/initialize (Amount, ETB, tx_ref)
-    Chapa-->>Express: Return Hosted Checkout URL
-    Express->>DB: Save pending Order (paymentStatus: 'pending')
-    Express-->>React: Return checkoutUrl & txRef
-    React->>Chapa: Redirect to Hosted Checkout (in ETB)
-    Customer->>Chapa: Complete simulated test payment
-    Chapa-->>React: Browser returns to /payment?tx_ref=...
-    React->>Express: POST /api/orders/verify-payment { txRef }
-    Express->>Chapa: GET /v1/transaction/verify/:txRef
-    Chapa-->>Express: Status: 'success'
-    Express->>DB: Atomically decrement stock & mark order 'paid'
-    Express-->>React: Order confirmed (status: 'Order Received')
-    loop Every 5 Seconds Polling
-        React->>Express: GET /api/orders/:orderId/status
-        Express->>DB: Read orderStatus
-        Express-->>React: Return latest status
+    Customer->>Client: Sign in (Local JWT cookie or Google OAuth)
+    Customer->>Client: Customize pizza (Base, Sauce, Cheese, Vegetables) & quantity
+    Client->>API: POST /api/orders/create-order
+    API->>DB: Authoritatively compute ETB total & verify ingredient stock
+    API->>Chapa: POST /v1/transaction/initialize (ETB, tx_ref)
+    Chapa-->>API: Hosted checkoutUrl
+    API->>DB: Persist pending Order (paymentStatus: "pending")
+    API-->>Client: Return checkoutUrl & txRef
+    Client->>Chapa: Redirect customer to Chapa checkout
+    Chapa-->>Client: Redirect back to /payment?tx_ref=...
+    Client->>API: POST /api/orders/verify-payment { txRef }
+    API->>Chapa: GET /v1/transaction/verify/:txRef
+    Chapa-->>API: Transaction verified ("success")
+    API->>DB: Atomically decrement inventory & mark order "paid" ("Order Received")
+    API-->>Client: Confirmed order payload
+    loop Every 5s until final state
+        Client->>API: GET /api/orders/:orderId/status
+        API-->>Client: Current orderStatus ("Order Received" -> "In Kitchen" -> "Sent to Delivery")
     end
 ```
 
-### 2. 3-Stage Visual Order Stepper Progression
+---
 
-```
-[ Step 1: Order Received ] ────────► [ Step 2: In Kitchen ] ────────► [ Step 3: Sent to Delivery ]
-          🟢                                   🟡                                   🔵
-    Payment confirmed                  Ingredients assembled                Dispatched with courier
-  Stock atomically reserved              Baking in wood oven                  Real-time 5s polling
-```
+## 🚀 Core Capabilities & Production Hardening
+
+### Customer Experience
+- **Authentication & Account Security:** Email/password registration with 6-digit Brevo SMTP verification codes, forgot/reset password tokens, and customer-only Google OAuth 2.0 / OpenID Connect login with deterministic account linking.
+- **Session Hardening:** Signed JWTs stored in `httpOnly` cookies with `tokenVersion` checks so logout immediately invalidates active tokens.
+- **Interactive Pizza Builder:** 4-step guided builder across 5 crust bases, 5 sauces, 4 cheeses, and 7 optional vegetable toppings with live ETB subtotal calculation and multi-quantity checkout.
+- **Resilient Chapa Checkout:** Server-authoritative ETB price calculation, Chapa hosted checkout integration, idempotent payment verification, and HMAC webhook signature verification (`req.rawBody`).
+- **Real-Time Tracking:** Order history (`/orders`) and live tracking (`/orders/:id`) with 3-stage visual progress (`Order Received` → `In Kitchen` → `Sent to Delivery`).
+
+### Operations & Admin Portal
+- **Isolated Admin Portal:** Unlinked `/admin/login` portal backed by a dedicated `Admin` collection and strict `requireAdmin` middleware (`403` for customer sessions).
+- **Inventory & Menu Management:** Real-time stock levels, configurable `lowStockThreshold` alerts, negative-value validation, and full CRUD for `PizzaOption` catalog items.
+- **Order Lifecycle Guardrails:** Forward-only status progression blocking unpaid orders and invalid backwards transitions.
+- **Automated Low-Stock Monitoring:** Singleton `node-cron` scheduler (`CRON_SCHEDULE`, default `*/30 * * * *`) with alert cooldown protection to prevent duplicate email spam.
+- **Production Runtime Hardening:**
+  - Startup fail-fast validation (`server/src/config/env.js`) enforcing strong `JWT_SECRET` (`>= 32` non-placeholder chars), `MONGO_URI`, and `CHAPA_SECRET_KEY` in production.
+  - `helmet` Content Security Policy, proxy-aware `trust proxy` rate limiting (`authLimiter` & `apiLimiter`), correlation `X-Request-Id` headers, and structured JSON logs via `morgan` in production.
+  - Readiness endpoint at `GET /health` reporting MongoDB connection state (`200` when connected, `503` when degraded) and graceful `SIGINT`/`SIGTERM` shutdown.
 
 ---
 
-## 🚀 Key Features
+## 🛠 Technology Stack
 
-### Customer Experience (User Portal)
-- **Authentication & Security:**
-  - Secure customer registration with Brevo 6-digit email verification code.
-  - "Continue with Google" OAuth 2.0 / OpenID Connect single sign-on (customer-only, safe account linking).
-  - JWT issued in an `httpOnly`, `SameSite=Strict` cookie (impervious to XSS theft).
-  - Forgot-password flow with time-limited reset tokens (1-hour expiry).
-  - Route guards on client and server ensuring only verified customers place orders.
-- **Pizza Menu & Interactive Builder:**
-  - Dynamic catalogue displaying 5 crust bases, 5 sauces, 4 cheeses, and 7 vegetable toppings.
-  - Guided 4-step customization wizard:
-    - **Step 1:** Crust Base (required single-select).
-    - **Step 2:** Sauce (required single-select).
-    - **Step 3:** Cheese (required single-select).
-    - **Step 4:** Vegetables (optional multi-select with zero-to-many options).
-  - Live client price preview in Ethiopian Birr (ETB), backed by server-authoritative price calculation from MongoDB base prices.
-- **Checkout & Payment (Chapa Test Mode):**
-  - Order review screen displaying ingredient breakdown and total amount in Ethiopian Birr (ETB).
-  - Seamless Chapa hosted checkout redirect integration.
-  - Server-side authoritative verification with Chapa API (`POST /v1/transaction/initialize` and `GET /v1/transaction/verify/:txRef`) before order confirmation.
-  - Double-confirmation idempotency guards against network retries and duplicate webhooks.
-  - Atomic inventory decrement upon successful payment confirmation.
-- **Order Lifecycle & Tracking:**
-  - Dedicated "My Orders" customer portal displaying full chronological order history with ETB totals.
-  - Live order tracking page with 5-second HTTP polling that auto-stops upon reaching the final state.
-  - 3-stage visual stepper: `Order Received` ➔ `In Kitchen` ➔ `Sent to Delivery`.
-
-### Administrator Experience (Admin Portal)
-- **Isolated Access:**
-  - Dedicated unlinked `/admin/login` page (isolated from customer navigation).
-  - Credentials seeded directly into the database; no public admin registration endpoint.
-  - Strict role authorization (`requireAdmin` middleware returning HTTP 403 on customer tokens).
-- **Inventory Oversight & Control:**
-  - Live inventory table showing current stock, unit measurements, and threshold limits.
-  - Inline manual stock updates with instant validation (rejects negative numbers).
-  - Real-time low-stock visual badges and watchlist alerts when `currentStock < lowStockThreshold`.
-- **Order Management:**
-  - Order dashboard listing all customer orders sorted newest first.
-  - In-place lifecycle transition dropdown (`Order Received` ➔ `In Kitchen` ➔ `Sent to Delivery`).
-  - Status updates propagate to customer polling endpoints in $\le$ 5 seconds.
-  - Sensitive internal payment signatures strictly omitted from API output.
-- **Automated Low-Stock Alert Cron:**
-  - Configurable `node-cron` job (`CRON_SCHEDULE`, default: every 30 minutes).
-  - Automatically queries inventory items where `currentStock < lowStockThreshold`.
-  - Dispatches aggregated HTML & plaintext warning emails to the administrator.
-
----
-
-## 🛠️ Technology Stack
-
-| Layer | Technologies & Libraries | Purpose & Implementation |
+| Layer | Technologies | Notes |
 | :--- | :--- | :--- |
-| **Frontend (Client)** | React 18, Vite 5, React Router v6, Tailwind CSS 3, Axios | High-performance reactive UI with component modularity and responsive styling |
-| **Backend (Server)** | Node.js 20 LTS, Express.js 4, Mongoose 8, MongoDB (Atlas / Memory Server) | RESTful API backend with Mongoose ODM modeling and atomic transactional operations |
-| **Security & Auth** | JSON Web Tokens (`jsonwebtoken`), Google OAuth 2.0 (`google-auth-library`), `bcryptjs`, `cookie-parser`, `helmet`, `cors` | Zero-trust authentication with `httpOnly` secure cookies and role-based route guards |
-| **Payments** | Chapa API v1 (Test Mode), Ethiopian Birr (ETB), unique `txRef`, HMAC Webhook | Authoritative payment gateway with server verification and ETB currency localization |
-| **Email & Scheduling** | `nodemailer` (Brevo SMTP relay), `node-cron` | Asynchronous transactional notification pipeline and background inventory monitors |
-| **Testing & Quality** | Jest, Supertest, MongoDB Memory Server, ESLint (Airbnb-base), Prettier | 100% offline regression harness and strict code quality enforcement |
+| **Frontend** | React 18, Vite 8, React Router v6, Tailwind CSS 3, Axios, Lucide React | SPA with `ErrorBoundary`, `BrowserRouter`, and Cloudflare Workers Static Assets support |
+| **Backend** | Node.js 20+, Express 4, Mongoose 8, MongoDB | REST API with atomic inventory operations and transactional fallback support |
+| **Security** | `jsonwebtoken`, `google-auth-library`, `bcryptjs`, `helmet`, `cors`, `express-rate-limit`, `express-validator` | `httpOnly` cookie sessions, CSP headers, input validation, and webhook HMAC verification |
+| **Payments & Email** | Chapa API v1 (`ETB`), `nodemailer`, `node-cron` | Hosted checkout, webhook verification, SMTP verification/reset/alert emails |
+| **Tooling & QA** | pnpm 10 (`client/`), npm (`server/`), Jest 30, Supertest 7, `mongodb-memory-server`, ESLint, Docker | Offline integration suite, CI workflow, and multi-stage container build |
 
 ---
 
-## 📂 Project Architecture
+## 📂 Project Structure
 
-```
-Pizza Delivery/
-├── client/                              # Frontend React application (Vite)
-│   ├── public/
-│   │   ├── _redirects                   # SPA routing fallback for Netlify/Render
-│   │   └── favicon.svg                  # Brand favicon
-│   ├── src/
-│   │   ├── api/                         # Axios API clients (auth, pizza, order, admin)
-│   │   ├── components/
-│   │   │   ├── builder/                 # StepBase, StepSauce, StepCheese, StepVegetables
-│   │   │   ├── common/                  # Navbar, ProtectedRoute, UI primitives
-│   │   │   └── orders/                  # OrderStatusProgress stepper, OrderCard
-│   │   ├── context/                     # AuthContext, OrderContext
-│   │   ├── hooks/                       # useAuth, useOrderStatus (polling)
-│   │   ├── pages/                       # Login, Register, VerifyEmail, Dashboard,
-│   │   │                                # PizzaBuilder, OrderSummary, OrderStatus, MyOrders
-│   │   └── pages/admin/                 # AdminLogin, AdminDashboard, AdminInventory, AdminOrders
-│   ├── .env.example
-│   ├── package.json
-│   ├── tailwind.config.js
-│   ├── vercel.json                      # SPA routing fallback for Vercel
-│   └── vite.config.ts
-├── server/                              # Backend Express application
-│   ├── src/
-│   │   ├── config/                      # db.js (Atlas DNS SRV resilience), constants.js
-│   │   ├── controllers/                 # auth, pizzaOptions, order, admin
-│   │   ├── jobs/                        # lowStockCheck.js (node-cron job)
-│   │   ├── middleware/                  # auth.middleware, role.middleware, errorHandler
-│   │   ├── models/                      # User, Admin, PizzaOption, InventoryItem, Order
-│   │   ├── routes/                      # auth, pizzaOptions, order, admin
-│   │   ├── scripts/                     # seedAdmin.js, seedPizzaOptions.js
-│   │   ├── services/                    # email.service, payment.service, inventory.service, googleAuth.service
-│   │   └── utils/                       # apiResponse, generateToken, jwt
-│   ├── tests/                           # 7 Jest test suites (132 automated tests)
-│   │   ├── auth.test.js
-│   │   ├── googleAuth.test.js
-│   │   ├── pizzaOptions.test.js
-│   │   ├── orders.test.js
-│   │   ├── orderTracking.test.js
-│   │   ├── admin.test.js
-│   │   └── lowStockCron.test.js
-│   ├── .env.example
-│   ├── server.js
-│   └── package.json
+```text
+.
+├── .github/workflows/ci.yml        # GitHub Actions: server lint + tests, client build
+├── Dockerfile                      # Multi-stage production image (builds client + runs server)
+├── docker-compose.yml              # Full-stack app + MongoDB 7 replica set (rs0)
+├── package.json                    # Root workspace scripts (dev, build, test, lint, seed)
 ├── scripts/
-│   └── dev.js                           # Concurrent full-stack dev runner with conflict detection
-├── package.json                         # Monorepo root workspace orchestrator
-├── project_plan.md                      # Authoritative blueprint (Revision 3 APPROVED)
-├── project_progress.md                  # Milestone & requirements tracker
-└── README.md                            # Comprehensive project documentation
+│   └── dev.js                      # Full-stack dev runner (Mongo check, port check, server + client)
+├── client/                         # React 18 + Vite 8 frontend
+│   ├── public/
+│   │   ├── favicon.svg
+│   │   └── images/options/         # Ingredient option SVG illustrations
+│   ├── src/
+│   │   ├── api/                    # axios.js, auth.api.js, pizza.api.js, orders.api.js, admin.api.js
+│   │   ├── components/
+│   │   │   ├── builder/            # BuilderStatus, OrderSummary, PizzaDetails, PizzaOptionCard
+│   │   │   ├── common/             # ErrorBoundary, UI primitives (Logo, Button, Card, etc.)
+│   │   │   ├── layout/             # AdminLayout, AuthShell, Footer, Navbar
+│   │   │   └── orders/             # ActiveOrder, OrderCard, OrderScreenState, OrderStatusProgress
+│   │   ├── context/                # AuthContext.jsx
+│   │   ├── data/                   # mockData.js
+│   │   ├── pages/                  # Home, Dashboard, PizzaBuilder, Checkout, Payment, MyOrders,
+│   │   │                           # OrderTracking, Account, Login, Register, VerifyEmail,
+│   │   │                           # ForgotPassword, ResetPassword, AccessState, NotFound,
+│   │   │                           # AdminLogin, AdminOverview, AdminInventory, AdminOrders
+│   │   ├── utils/                  # formatters.js
+│   │   ├── App.jsx
+│   │   └── main.jsx
+│   ├── .env.example
+│   ├── .mise.toml                  # Node 22 & pnpm 10.34.3 toolchain pins
+│   ├── package.json
+│   ├── pnpm-lock.yaml              # Frozen lockfile for Cloudflare/pnpm builds
+│   ├── package-lock.json           # Lockfile used by CI / Docker npm ci
+│   ├── vercel.json                 # SPA rewrite configuration for Vercel
+│   ├── vite.config.ts
+│   └── wrangler.jsonc              # Cloudflare Workers Static Assets configuration
+└── server/                         # Express 4 + Mongoose 8 backend
+    ├── src/
+    │   ├── config/                 # constants.js, db.js, env.js
+    │   ├── controllers/            # admin, auth, order, pizzaOptions
+    │   ├── jobs/                   # lowStockCheck.js
+    │   ├── middleware/             # auth, errorHandler, role, validate
+    │   ├── models/                 # Admin, InventoryItem, Order, PizzaOption, User
+    │   ├── routes/                 # admin, auth, order, pizzaOptions
+    │   ├── scripts/                # seedAdmin.js, seedPizzaOptions.js, seedDemoOrder.js, startLocalMongo.js
+    │   ├── services/               # email, googleAuth, inventory, payment
+    │   ├── utils/                  # apiResponse, asyncHandler, generateToken, jwt
+    │   └── app.js
+    ├── tests/                      # 8 Jest suites (139 integration & unit tests)
+    ├── .env.example
+    ├── package.json
+    └── server.js
 ```
 
 ---
 
-## ⚙️ Environment Configuration
+## 🔌 API Reference Summary
 
-### Server (`server/.env`)
-Create a `.env` file in the `server/` directory modeled after [`server/.env.example`](file:///c:/Users/hp/Desktop/folders/OASIS%20Infobyte/Pizza%20Delivery/server/.env.example):
+| Prefix | Endpoints | Access |
+| :--- | :--- | :--- |
+| **`/health`** | `GET /health` | Public readiness probe (DB connectivity & uptime) |
+| **`/api/auth`** | `POST /register`, `POST /verify-code`, `POST /resend-code`, `GET/POST /verify-email`, `POST /login`, `POST /admin-login`, `POST /logout`, `POST /admin-logout`, `POST /forgot-password`, `POST /reset-password`, `GET /me`, `GET /google`, `GET /google/callback`, `POST /google` | Public / `requireAuth` |
+| **`/api/pizza-options`** | `GET /`, `GET /:category` | Public |
+| **`/api/orders`** | `POST /` (`/create-order`, `/create-chapa-order`), `POST /verify-payment`, `GET /verify/:txRef`, `POST /chapa/webhook` (`/webhook`), `GET /my-orders`, `GET /:orderId/status` | `requireAuth` (Webhook via HMAC) |
+| **`/api/admin`** | `GET /inventory`, `PATCH /inventory/:itemId`, `GET /orders`, `PATCH /orders/:orderId/status`, `GET /options`, `POST /options`, `PATCH /options/:optionId`, `DELETE /options/:optionId` | `requireAuth` + `requireAdmin` |
+
+---
+
+## ⚙ Environment Configuration
+
+### Backend ([`server/.env.example`](server/.env.example))
+Copy `server/.env.example` to `server/.env` and configure values for your environment:
 
 ```dotenv
 NODE_ENV=development
-PORT=5000
-MONGO_URI=mongodb+srv://<username>:<password>@cluster0.zhbtswy.mongodb.net/pizza-delivery?retryWrites=true&w=majority
+PORT=5001
+MONGO_URI=mongodb://127.0.0.1:27017/pizza-delivery
 CLIENT_ORIGIN=http://localhost:5173
 
-# Auth / JWT
-JWT_SECRET=super_secret_jwt_key_at_least_32_characters_long
-JWT_EXPIRY=7d
+# Auth / JWT (production requires >= 32 non-placeholder characters)
+JWT_SECRET=replace_with_a_strong_random_secret_at_least_32_chars
 
 # Google OAuth 2.0 (Customer-Only)
-GOOGLE_CLIENT_ID=your_google_client_id_placeholder.apps.googleusercontent.com
-GOOGLE_CLIENT_SECRET=your_google_client_secret_placeholder
+GOOGLE_CLIENT_ID=...
+GOOGLE_CLIENT_SECRET=...
 GOOGLE_CALLBACK_URL=http://localhost:5001/api/auth/google/callback
 
-# Payment Gateway (Chapa Test Mode)
-CHAPA_SECRET_KEY=CHASECK_TEST-your_chapa_test_secret_key_placeholder
-# Note: Chapa requires HTTPS for callback/return URLs. In local dev, leave commented out:
-# CHAPA_CALLBACK_URL=https://your-domain.com/api/orders/chapa/webhook
-# CHAPA_RETURN_URL=https://your-domain.com/payment
+# Payment (Chapa)
+CHAPA_SECRET_KEY=...
+CHAPA_WEBHOOK_SECRET=...
+# Set COOKIE_SAMESITE=none in production when frontend and backend are on different domains
+# COOKIE_SAMESITE=strict
+# CHAPA_CALLBACK_URL=https://api.example.com/api/orders/chapa/webhook
+# CHAPA_RETURN_URL=https://app.example.com/payment
 
-# Email & Automated Alerts (Brevo SMTP)
+# Email (Brevo SMTP) & Low-Stock Cron
 EMAIL_HOST=smtp-relay.brevo.com
 EMAIL_PORT=587
-EMAIL_USER=your_brevo_smtp_user
-EMAIL_PASS=your_brevo_smtp_pass
+EMAIL_USER=...
+EMAIL_PASS=...
 EMAIL_FROM=orders@yourverifieddomain.com
 ADMIN_ALERT_EMAIL=admin@example.com
-
-# Cron Inventory Check
 CRON_SCHEDULE=*/30 * * * *
 LOW_STOCK_THRESHOLD=20
 ```
 
-### Client (`client/.env`)
-Create a `.env` file in the `client/` directory modeled after [`client/.env.example`](file:///c:/Users/hp/Desktop/folders/OASIS%20Infobyte/Pizza%20Delivery/client/.env.example):
+### Frontend ([`client/.env.example`](client/.env.example))
+Copy `client/.env.example` to `client/.env`:
 
 ```dotenv
 VITE_API_BASE_URL=/api
 VITE_GOOGLE_CLIENT_ID=your_google_client_id_placeholder.apps.googleusercontent.com
+VITE_PAYMENT_MODE=test
 ```
 
----
-
-## 📦 Step-by-Step Installation & Setup
-
-### 1. Prerequisites
-- **Node.js:** v20.x or v22+
-- **npm:** v10+
-- **MongoDB:** Local MongoDB replica set or MongoDB Atlas cluster
+> [!IMPORTANT]
+> When deploying the frontend separately (e.g., on Cloudflare Workers) from the Express backend, set `VITE_API_BASE_URL` at **build time** to your live backend `/api` URL (e.g. `https://api.example.com/api`), and set `CLIENT_ORIGIN` (single origin without trailing slash) and `COOKIE_SAMESITE=none` on the Express server.
 
 ---
 
-### ⚡ Quick Start: One Command for Both Server & Client (Recommended)
+## 💻 Local Development
 
-You can launch the complete full-stack application with a single command from the root directory:
+### Prerequisites
+- **Node.js:** `>= 20.19.0` or `>= 22.12.0` (Node 22/24 recommended)
+- **Package Managers:** `npm` (for root/`server/`) and `pnpm@10.34.3` (for `client/`)
+- **MongoDB:** Local MongoDB instance (or Atlas URI in `server/.env`)
 
+### Quick Start (Full-Stack)
 ```bash
-# 1. Install dependencies for both server and client in one step
+# Install dependencies for both server and client
 npm run install:all
 
-# 2. Start local MongoDB (if needed), Express Backend (port 5001), and Vite Frontend (port 5173) concurrently
+# Seed admin account & pizza ingredient catalog
+npm run seed
+
+# Start MongoDB (if local), Express API (port 5001), and Vite client (port 5173)
 npm run dev
 ```
 
-Once running:
-- **Frontend App:** [http://localhost:5173](http://localhost:5173)
-- **Backend API:** [http://localhost:5001](http://localhost:5001)
-- Press `Ctrl+C` to cleanly stop all services.
+- **Frontend:** `http://localhost:5173`
+- **Backend API:** `http://localhost:5001` (`GET /health`)
 
----
-
-### 🛠️ Manual / Individual Component Setup
-
-If you prefer to run services in separate terminals:
-
-#### Backend Setup
+### Running Services Separately
 ```bash
-# Navigate to server directory
-cd server
+# Backend
+cd server && npm install && npm run dev
 
-# Install dependencies
-npm install
-
-# Seed default administrator account (admin@pizzaapp.dev)
-npm run seed:admin
-
-# Seed authentic pizza ingredient catalogue and inventory items
-npm run seed:options
-
-# Start development server
-npm run dev
-# Server will listen on http://localhost:5001
-```
-
-#### Frontend Setup
-```bash
-# In a separate terminal, navigate to client directory
-cd client
-
-# Install dependencies
-npm install
-
-# Start Vite development server
-npm run dev
-# Client will be accessible at http://localhost:5173
+# Frontend
+cd client && pnpm install --frozen-lockfile && pnpm run dev
 ```
 
 ---
 
-## 🧪 Automated Testing & Verification
+## ☁ Production Deployment
 
-The backend includes a comprehensive automated test suite powered by **Jest**, **Supertest**, and an in-memory database (**MongoDB Memory Server**). The tests run completely offline without external network dependencies.
+### Option A: Split Deployment (Cloudflare Workers Static Assets + Node.js Host)
+
+1. **Frontend on Cloudflare Workers** (configured via [`client/wrangler.jsonc`](client/wrangler.jsonc)):
+   - **Root directory:** `/client`
+   - **Build command:** `npm run build` (or `pnpm run build`)
+   - **Deploy command:** `npx wrangler deploy`
+   - **Build environment variables:**
+     - `VITE_API_BASE_URL=https://<your-backend-domain>/api`
+     - `VITE_GOOGLE_CLIENT_ID=<your-google-client-id>` (if using Google Sign-In)
+     - `VITE_PAYMENT_MODE=live` or `test`
+     - *(Optional toolchain pins)* `NODE_VERSION=22` (or `24.22.1`), `PNPM_VERSION=10.34.3`
+   - SPA routes are served via `"not_found_handling": "single-page-application"` against `./dist`.
+
+2. **Backend on a Node.js Host (Render, Railway, Fly.io, VPS, etc.):**
+   - Run `npm ci --prefix server --omit=dev` and `node server/server.js` (or `npm start --prefix server`).
+   - Configure production `MONGO_URI`, `JWT_SECRET` (`>= 32` chars), `CHAPA_SECRET_KEY`, `CHAPA_WEBHOOK_SECRET`, `CLIENT_ORIGIN` (your Worker URL), `SERVER_ORIGIN`, `COOKIE_SAMESITE=none`, `GOOGLE_CALLBACK_URL`, and SMTP variables.
+
+### Option B: Docker & Docker Compose (Unified Container + MongoDB Replica Set)
+
+The [`Dockerfile`](Dockerfile) builds `client/` and serves `client/dist` directly from Express on port `5001` with a built-in `/health` check, and [`docker-compose.yml`](docker-compose.yml) provisions a `mongo:7` replica set (`rs0`) alongside the app:
 
 ```bash
-cd server
-
-# Run full regression test suite (132 tests across 7 suites)
-npm test
-
-# Run code style & linting audit (Airbnb Base ESLint)
-npm run lint
+# Ensure server/.env is populated with production secrets
+docker compose up -d --build
 ```
-
-```bash
-cd client
-
-# Verify production bundle build
-npm run build
-```
-
-### Test Coverage Breakdown
-
-```
-Test Suites: 7 passed, 7 total
-Tests:       132 passed, 132 total
-Snapshots:   0 total
-Time:        100% PASS
-```
-
-- `tests/auth.test.js` (31 tests): Registration, duplicate rejection, Brevo email verification code, password hashing, JWT cookies, protected route authentication, forgot-password, reset tokens.
-- `tests/googleAuth.test.js` (11 tests): Customer-only Google OAuth 2.0 flow, verified Google email, safe deterministic account linking (preserves password), admin privilege protection, session cookie issuance.
-- `tests/pizzaOptions.test.js` (16 tests): PizzaOption & InventoryItem schemas, compound indexes, idempotent seed scripts, category filtering APIs.
-- `tests/orders.test.js` (27 tests): Authoritative ETB pricing calculation, inventory pre-checks, Chapa transaction initialization, server-side transaction verification (`/verify/:txRef`), atomic inventory decrement, double-confirmation idempotency, degraded fallback.
-- `tests/orderTracking.test.js` (13 tests): Order history isolation, descending timestamp sorting, polling endpoint, ownership authorization, 3-stage lifecycle progression, sensitive payment signature omission.
-- `tests/admin.test.js` (21 tests): Admin access guards, customer JWT rejection (403), inventory retrieval, manual stock updates, negative stock rejection, order listing, status lifecycle updates, live customer polling propagation.
-- `tests/lowStockCron.test.js` (12 tests): Strict threshold detection (`<`), custom threshold evaluation, aggregated alert email dispatch, error safety, scheduler singleton registration.
 
 ---
 
-## 🔐 Default Seed Credentials
+## 🧪 Testing, Linting & CI
 
-For evaluation and demonstration purposes, default accounts can be seeded via the included scripts:
+The backend test suite runs offline using **Jest**, **Supertest**, and **MongoDB Memory Server**:
 
-| Role | Portal URL | Seed Email | Seed Password | Permissions |
-| :--- | :--- | :--- | :--- | :--- |
-| **Admin** | `/admin/login` | `admin@pizzaapp.dev` | `Admin@123456` | Full inventory & order management |
-| **Customer** | `/login` | Register via `/register` | User choice | Pizza builder, checkout, order tracking |
+```bash
+# Run all 8 backend test suites (139 tests)
+npm test --prefix server
 
-> [!NOTE]
-> The seeded admin account (`admin@pizzaapp.dev` / `Admin@123456`) is exclusively for local demonstration and automated testing evaluation. It is created idempotently by `scripts/seedAdmin.js`. In any production deployment, administrators should configure custom credentials using `ADMIN_EMAIL` and `ADMIN_PASSWORD` in the server environment.
+# Run ESLint (Airbnb Base, max-warnings 0)
+npm run lint --prefix server
+
+# Build frontend production bundle
+pnpm --dir client install --frozen-lockfile
+pnpm --dir client run build
+```
+
+Automated checks run on every push and pull request to `main` / `master` via [`.github/workflows/ci.yml`](.github/workflows/ci.yml).
+
+### Development Admin Seed Defaults
+For local testing, `npm run seed` (`server/src/scripts/seedAdmin.js`) seeds an admin account at `/admin/login`:
+- **Email:** `admin@pizzaapp.dev` (override via `ADMIN_EMAIL`)
+- **Password:** `Admin@123456` (override via `ADMIN_PASSWORD`)
+
+> [!CAUTION]
+> Always override `ADMIN_EMAIL` and `ADMIN_PASSWORD` (or create a dedicated production administrator) before running seed scripts against a live database.
 
 ---
 
-## 📋 Oasis Infobyte Task Compliance Matrix
+## 📄 License
 
-| FR ID | Feature Description | Implementation Location | Verification Method | Status |
-| :--- | :--- | :--- | :--- | :--- |
-| **FR-U01** | User Registration | `server/src/controllers/auth.controller.js` | Automated Integration Test (`auth.test.js`) | ✅ Satisfied |
-| **FR-U02** | Email Verification Dispatch | `server/src/controllers/auth.controller.js` | Unit/Mock Test (`auth.test.js`) | ✅ Satisfied *(Live external delivery PENDING [E])* |
-| **FR-U03** | httpOnly Cookie JWT Login | `server/src/utils/jwt.js` | Automated Integration Test (`auth.test.js`) | ✅ Satisfied |
-| **FR-U04** | Cookie-Based Authentication | `server/src/middleware/auth.middleware.js` | Automated Integration Test (`auth.test.js`) | ✅ Satisfied |
-| **FR-U05** | Forgot-Password Flow | `server/src/controllers/auth.controller.js` | Unit/Mock Test (`auth.test.js`) | ✅ Satisfied *(Live external delivery PENDING [E])* |
-| **FR-U06** | Password Reset Flow | `server/src/controllers/auth.controller.js` | Automated Integration Test (`auth.test.js`) | ✅ Satisfied |
-| **FR-U07** | Customer Dashboard & Catalogue | `client/src/pages/Dashboard.jsx` | Integration Test & UI Audit | ✅ Satisfied |
-| **FR-U08** | Custom Pizza Builder Entry | `client/src/pages/PizzaBuilder.jsx` | UI Audit & Route Guard Verification | ✅ Satisfied |
-| **FR-U09** | Step 1: Base Selection (5 choices) | `client/src/components/builder/StepBase.jsx` | Automated Test (`pizzaOptions.test.js`) | ✅ Satisfied |
-| **FR-U10** | Step 2: Sauce Selection (5 choices)| `client/src/components/builder/StepSauce.jsx` | Automated Test (`pizzaOptions.test.js`) | ✅ Satisfied |
-| **FR-U11** | Step 3: Cheese Selection | `client/src/components/builder/StepCheese.jsx` | Automated Test (`pizzaOptions.test.js`) | ✅ Satisfied |
-| **FR-U12** | Step 4: Vegetable Selection (Optional)| `client/src/components/builder/StepVegetables.jsx`| Automated Test (`orders.test.js`) | ✅ Satisfied |
-| **FR-U13** | Server-Authoritative Order Summary | `server/src/controllers/order.controller.js` | Automated Integration Test (`orders.test.js`) | ✅ Satisfied |
-| **FR-U14** | Chapa Test-Mode Checkout | `server/src/services/payment.service.js` | Integration Test (`orders.test.js`) | ✅ Satisfied |
-| **FR-U15** | Server-Side Chapa Verification | `server/src/controllers/order.controller.js` | Automated Integration Test (`orders.test.js`) | ✅ Satisfied |
-| **FR-U16** | 5s Order Status Polling Tracker | `client/src/hooks/useOrderStatus.js` | Automated Test (`orderTracking.test.js`) | ✅ Satisfied |
-| **FR-A01** | Separate Admin Login Page | `client/src/pages/admin/AdminLogin.jsx` | Isolated Route Audit & Role Guard | ✅ Satisfied |
-| **FR-A02** | Seeded Admin Credentials | `server/src/scripts/seedAdmin.js` | Automated Test (`pizzaOptions.test.js`) | ✅ Satisfied |
-| **FR-A03** | Admin Inventory Dashboard | `client/src/pages/admin/AdminInventory.jsx` | Automated Integration Test (`admin.test.js`) | ✅ Satisfied |
-| **FR-A04** | Atomic Inventory Decrement | `server/src/services/inventory.service.js` | Automated Integration Test (`orders.test.js`) | ✅ Satisfied |
-| **FR-A05** | Manual Stock Update by Admin | `server/src/controllers/admin.controller.js` | Automated Integration Test (`admin.test.js`) | ✅ Satisfied |
-| **FR-A06** | Automated Low-Stock Cron Email | `server/src/jobs/lowStockCheck.js` | Automated Integration Test (`lowStockCron.test.js`)| ✅ Satisfied *(Live external delivery PENDING [E])* |
-| **FR-A07** | Admin Orders Overview | `client/src/pages/admin/AdminOrders.jsx` | Automated Integration Test (`admin.test.js`) | ✅ Satisfied |
-| **FR-A08** | Order Lifecycle Status Updates | `server/src/controllers/admin.controller.js` | Automated Integration Test (`admin.test.js`) | ✅ Satisfied |
-| **FR-A09** | Immediate Status Propagation | `server/tests/admin.test.js` | Automated Integration Test (`admin.test.js`) | ✅ Satisfied |
-
-
-
-## 📄 License & Attribution
-
-Developed as an official Level 3 submission for the **Oasis Infobyte Student Internship Program (OIB-SIP)** in Web Development & Designing.  
-All rights reserved © 2026.
+ISC License — Created by **Alemu Chamada**.
