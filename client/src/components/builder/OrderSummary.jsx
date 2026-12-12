@@ -3,9 +3,12 @@ import { ChevronDown, Pizza } from 'lucide-react';
 import { Card } from '../common/UI';
 
 export function OrderSummary({ options = { base: [], sauce: [], cheese: [], vegetables: [] }, selections, compact = false }) {
-  const selectedItems = ["base", "sauce", "cheese"].map((key) =>
-    (options[key] || []).find((item) => item.id === selections[key])
-  ).filter(Boolean);
+  const selectedByKey = {
+    base: (options.base || []).find((item) => item.id === selections.base) || null,
+    sauce: (options.sauce || []).find((item) => item.id === selections.sauce) || null,
+    cheese: (options.cheese || []).find((item) => item.id === selections.cheese) || null,
+  };
+  const selectedItems = Object.values(selectedByKey).filter(Boolean);
 
   const selectedVegetables = (options.vegetables || []).filter((item) =>
     (selections.vegetables || []).includes(item.id)
@@ -20,9 +23,9 @@ export function OrderSummary({ options = { base: [], sauce: [], cheese: [], vege
     <>
       <div className="space-y-4">
         {[
-          ["Base", selectedItems[0]],
-          ["Sauce", selectedItems[1]],
-          ["Cheese", selectedItems[2]],
+          ["Base", selectedByKey.base],
+          ["Sauce", selectedByKey.sauce],
+          ["Cheese", selectedByKey.cheese],
         ].map(([label, item]) => (
           <div key={label} className="flex items-start justify-between gap-4 text-sm">
             <span className="text-stone-500">{label}</span>

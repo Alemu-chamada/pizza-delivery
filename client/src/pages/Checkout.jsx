@@ -123,6 +123,7 @@ export function Checkout() {
               <div className="mt-5 flex flex-wrap items-center justify-between gap-4 border-t border-stone-100 pt-5">
                 <Link
                   to="/build"
+                  state={{ selections, options }}
                   className="inline-flex items-center gap-2 text-sm font-bold text-tomato"
                 >
                   <ArrowLeft size={16} /> Edit pizza

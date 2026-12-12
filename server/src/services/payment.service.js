@@ -142,6 +142,7 @@ const verifyTransaction = async (txRef) => {
   return {
     status: (txData.status || '').toLowerCase(), // 'success', 'pending', 'failed'
     amount: Number(txData.amount),
+    charge: Number(txData.charge) || 0,
     currency: (txData.currency || 'ETB').toUpperCase(),
     reference: txData.reference || txData.chapa_reference || null,
     txRef: txData.tx_ref || txRef,

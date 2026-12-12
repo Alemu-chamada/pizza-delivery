@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { Link, useNavigate, useSearchParams } from 'react-router-dom';
+import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { ArrowLeft, ArrowRight, Check, Pizza, Sparkles } from 'lucide-react';
 import { Badge, Button, Card, Toast } from '../components/common/UI';
 import { PizzaOptionCard } from '../components/builder/PizzaOptionCard';
@@ -11,21 +11,23 @@ import * as pizzaApi from '../api/pizza.api';
 export function PizzaBuilder() {
   const [params, setParams] = useSearchParams();
   const mode = params.get("view");
+  const location = useLocation();
   const navigate = useNavigate();
   const { isAuthenticated, loading: authLoading } = useAuth();
 
+  const initialSelections = location.state?.selections;
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
   const [options, setOptions] = useState({ base: [], sauce: [], cheese: [], vegetables: [] });
 
   const steps = ["Base", "Sauce", "Cheese", "Vegetables", "Summary"];
   const [step, setStep] = useState(0);
-  const [maxStep, setMaxStep] = useState(0);
+  const [maxStep, setMaxStep] = useState(initialSelections ? 4 : 0);
   const [selections, setSelections] = useState({
-    base: null,
-    sauce: null,
-    cheese: null,
-    vegetables: [],
+    base: initialSelections?.base || null,
+    sauce: initialSelections?.sauce || null,
+    cheese: initialSelections?.cheese || null,
+    vegetables: initialSelections?.vegetables || [],
   });
   const [toast, setToast] = useState("");
 
@@ -161,8 +163,9 @@ export function PizzaBuilder() {
 
   const next = () => {
     if (step < 4) {
-      setStep(step + 1);
-      setMaxStep(Math.max(maxStep, step + 1));
+      const nextStep = step + 1;
+      setStep(nextStep);
+      setMaxStep((prev) => Math.max(prev, nextStep));
       window.scrollTo(0, 0);
     } else {
       navigate("/checkout", { state: { selections, options } });
@@ -258,6 +261,7 @@ export function PizzaBuilder() {
 
           {step < 4 ? (
             <div
+              key={key}
               className={`grid gap-5 ${
                 step === 3 ? "sm:grid-cols-2 xl:grid-cols-3" : "md:grid-cols-2 xl:grid-cols-3"
               }`}
@@ -297,7 +301,7 @@ export function PizzaBuilder() {
             <Button
               variant="secondary"
               onClick={() => {
-                setStep(Math.max(0, step - 1));
+                setStep((prev) => Math.max(0, prev - 1));
                 window.scrollTo(0, 0);
               }}
               disabled={step === 0}

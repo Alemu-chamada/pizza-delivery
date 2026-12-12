@@ -212,6 +212,8 @@ export function Payment() {
         total={total}
         errorMessage={errorMessage}
         selections={selections}
+        activeTxRef={activeTxRef}
+        onRetryVerify={() => verifyWithBackend(activeTxRef)}
       />
     );
   }
@@ -263,7 +265,16 @@ export function Payment() {
   );
 }
 
-function PaymentResult({ success, cancelled, total, orderReference, errorMessage, selections }) {
+function PaymentResult({
+  success,
+  cancelled,
+  total,
+  orderReference,
+  errorMessage,
+  selections,
+  activeTxRef,
+  onRetryVerify,
+}) {
   return (
     <main className="grid min-h-[75vh] place-items-center bg-cream px-5 py-16">
       <Card className="w-full max-w-xl overflow-hidden text-center">
@@ -338,13 +349,19 @@ function PaymentResult({ success, cancelled, total, orderReference, errorMessage
         ) : (
           <div className="p-7 sm:p-8">
             <div className="flex flex-col gap-3 sm:flex-row">
-              <Link
-                className="flex-1"
-                to="/payment?state=creating"
-                state={{ selections, total }}
-              >
-                <Button className="w-full">Try again</Button>
-              </Link>
+              {activeTxRef && !cancelled ? (
+                <Button className="flex-1" onClick={onRetryVerify}>
+                  Verify payment again
+                </Button>
+              ) : (
+                <Link
+                  className="flex-1"
+                  to="/checkout"
+                  state={{ selections, total }}
+                >
+                  <Button className="w-full">Try again</Button>
+                </Link>
+              )}
               <Link className="flex-1" to="/checkout" state={{ selections }}>
                 <Button variant="secondary" className="w-full">
                   Return to order summary

@@ -1,12 +1,20 @@
 import React, { useState } from 'react';
 import { User } from 'lucide-react';
-import { Card, Badge, Button, ConfirmDialog } from '../components/common/UI';
+import { Card, Badge, Button, ConfirmDialog, Loader } from '../components/common/UI';
 import { AccessState } from './AccessState';
 import { useAuth } from '../context/AuthContext';
 
 export function Account() {
-  const { user, logout, isAuthenticated } = useAuth();
+  const { user, logout, isAuthenticated, loading } = useAuth();
   const [confirm, setConfirm] = useState(false);
+
+  if (loading) {
+    return (
+      <main className="grid min-h-[60vh] place-items-center bg-cream">
+        <Loader />
+      </main>
+    );
+  }
 
   if (!isAuthenticated || !user) {
     return <AccessState type="login" />;

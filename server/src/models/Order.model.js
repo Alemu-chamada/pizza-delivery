@@ -99,8 +99,7 @@ const orderSchema = new mongoose.Schema({
   // Backward compatibility fields for legacy records
   razorpayOrderId: {
     type: String,
-    sparse: true,
-    default: null,
+    default: undefined,
   },
   razorpayPaymentId: {
     type: String,

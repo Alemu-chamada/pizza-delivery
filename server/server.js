@@ -6,6 +6,7 @@ const mongoose = require('mongoose');
 const app = require('./src/app');
 const connectDB = require('./src/config/db');
 const { validateEnv } = require('./src/config/env');
+const Order = require('./src/models/Order.model');
 const { initLowStockCron, stopLowStockCron } = require('./src/jobs/lowStockCheck');
 const seedAdmin = require('./src/scripts/seedAdmin');
 const { seedPizzaOptions } = require('./src/scripts/seedPizzaOptions');
@@ -102,6 +103,9 @@ const startServer = async () => {
 
     // 1. Connect to MongoDB with lifecycle logging & transaction probe
     await connectDB();
+
+    // Drop legacy unique index on razorpayOrderId that breaks Chapa orders (null dup key E11000)
+    await Order.collection.dropIndex('razorpayOrderId_1').catch(() => {});
 
     // 2. In development mode, auto-seed admin, options, and demo customer if database is fresh
     if (process.env.NODE_ENV !== 'production' && process.env.NODE_ENV !== 'test') {

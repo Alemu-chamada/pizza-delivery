@@ -82,10 +82,15 @@ const finalizeOrderPayment = (order, verificationData) => withOrderLock(order._i
     throw err;
   }
 
-  // 4. Validate authoritative amount
+  // 4. Validate authoritative amount (allowing Chapa customer-paid processing fee `charge`)
   const expectedAmount = Number(order.totalPrice);
   const paidAmount = Number(verificationData.amount);
-  if (Math.abs(expectedAmount - paidAmount) > 0.01) {
+  const gatewayCharge = Number(verificationData.charge ?? verificationData.raw?.charge ?? 0) || 0;
+  const matchesTotalDirectly = Math.abs(expectedAmount - paidAmount) <= 0.01;
+  const matchesNetAfterCharge = gatewayCharge > 0
+    && Math.abs(expectedAmount - (paidAmount - gatewayCharge)) <= 0.01;
+
+  if (!matchesTotalDirectly && !matchesNetAfterCharge) {
     order.paymentStatus = 'failed';
     await order.save();
     const err = new Error(

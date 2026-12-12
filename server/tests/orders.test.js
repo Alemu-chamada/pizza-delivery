@@ -468,6 +468,30 @@ describe('Phase 4 — Pizza Builder, Order Flow, and Chapa Payment Tests', () =>
       verifySpy.mockRestore();
     });
 
+    it('accepts verification when Chapa adds gateway fee (amount = order total + charge)', async () => {
+      const verifySpy = jest.spyOn(paymentService, 'verifyTransaction').mockResolvedValueOnce({
+        status: 'success',
+        amount: 281.88, // 275 + 6.88 Chapa 2.5% fee
+        charge: 6.88,
+        currency: 'ETB',
+        reference: 'CHAPA_FEE_PASS_REF',
+        txRef: testTxRef,
+      });
+
+      const res = await request(app)
+        .post('/api/orders/verify-payment')
+        .set('Cookie', customerCookie)
+        .send({ txRef: testTxRef });
+
+      expect(res.status).toBe(200);
+      expect(res.body.success).toBe(true);
+      expect(res.body.data.paymentStatus).toBe('paid');
+
+      const checkOrder = await Order.findById(testOrder._id);
+      expect(checkOrder.paymentStatus).toBe('paid');
+      verifySpy.mockRestore();
+    });
+
     it('successfully verifies valid Chapa payment and marks order paid with ETB currency', async () => {
       const verifySpy = jest.spyOn(paymentService, 'verifyTransaction').mockResolvedValueOnce({
         status: 'success',
