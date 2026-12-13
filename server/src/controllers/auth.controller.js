@@ -11,6 +11,7 @@ const {
 } = require('../utils/generateToken');
 const { signToken, sendTokenCookie, clearTokenCookie } = require('../utils/jwt');
 const { successResponse, errorResponse } = require('../utils/apiResponse');
+const { getClientOrigins } = require('../config/env');
 const {
   BCRYPT_SALT_ROUNDS,
   VERIFICATION_CODE_EXPIRY_MINUTES,
@@ -500,7 +501,7 @@ const resetPassword = async (req, res) => {
  * GET /api/auth/google
  */
 const initiateGoogleAuth = async (req, res) => {
-  const clientOrigin = process.env.CLIENT_ORIGIN || 'http://localhost:5173';
+  const clientOrigin = getClientOrigins()[0] || 'http://localhost:5173';
   const from = req.query.from && req.query.from.startsWith('/') ? req.query.from : '/login';
 
   if (!GoogleAuthService.isConfigured()) {
@@ -529,7 +530,7 @@ const initiateGoogleAuth = async (req, res) => {
  * GET /api/auth/google/callback
  */
 const googleAuthCallback = async (req, res) => {
-  const clientOrigin = process.env.CLIENT_ORIGIN || 'http://localhost:5173';
+  const clientOrigin = getClientOrigins()[0] || 'http://localhost:5173';
 
   if (req.query.error) {
     res.clearCookie('google_oauth_state', { path: '/' });
@@ -577,7 +578,7 @@ const googleAuthCallback = async (req, res) => {
       role: user.role,
       tokenVersion: user.tokenVersion || 0,
     });
-    sendTokenCookie(res, token, { sameSite: 'lax' });
+    sendTokenCookie(res, token);
     return res.redirect(`${clientOrigin}${returnTo}`);
   } catch (err) {
     if (err.code === 'ADMIN_ACCOUNT_OAUTH_PROHIBITED') {

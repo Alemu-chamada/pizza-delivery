@@ -426,5 +426,21 @@ describe('Google OAuth 2.0 / OpenID Connect Customer Authentication', () => {
     expect(cbRes.headers.location).toContain('/builder');
     const cbCookies = cbRes.headers['set-cookie'];
     expect(cbCookies.some((c) => c.startsWith('token='))).toBe(true);
+
+    // 11d: Trailing slash or comma-separated CLIENT_ORIGIN never creates double-slash redirect URLs
+    const prevOrigin = process.env.CLIENT_ORIGIN;
+    process.env.CLIENT_ORIGIN = 'https://manna-crust.pages.dev/, https://preview.pages.dev/';
+    try {
+      const normalizedRes = await request(app)
+        .get(`/api/auth/google/callback?code=mock_google_auth_code_123&state=${statePayload}`);
+      expect(normalizedRes.status).toBe(302);
+      expect(normalizedRes.headers.location).toBe('https://manna-crust.pages.dev/builder');
+    } finally {
+      if (prevOrigin === undefined) {
+        delete process.env.CLIENT_ORIGIN;
+      } else {
+        process.env.CLIENT_ORIGIN = prevOrigin;
+      }
+    }
   });
 });
