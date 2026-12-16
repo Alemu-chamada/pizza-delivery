@@ -8,7 +8,12 @@ const Admin = require('../src/models/Admin.model');
 const EmailService = require('../src/services/email.service');
 const requireAuth = require('../src/middleware/auth.middleware');
 const { requireAdmin } = require('../src/middleware/role.middleware');
-const { generateRandomToken, hashToken } = require('../src/utils/generateToken');
+const {
+  generateRandomToken,
+  generateVerificationCode,
+  hashToken,
+} = require('../src/utils/generateToken');
+const seedAdmin = require('../src/scripts/seedAdmin');
 
 // Mount test route to verify admin authorization foundation independently of Phase 6
 app.get('/api/test-admin-only', requireAuth, requireAdmin, (req, res) => {
@@ -574,7 +579,7 @@ describe('Phase 2 — Authentication System Tests', () => {
     });
   });
 
-  describe('5. Forgot Password and Password Reset', () => {
+  describe('5. Forgot Password (6-Digit Verification Codes) & Admin Support', () => {
     beforeEach(async () => {
       await User.create({
         name: 'Reset User',
@@ -582,92 +587,271 @@ describe('Phase 2 — Authentication System Tests', () => {
         passwordHash: await bcrypt.hash('initialPassword123', 10),
         isVerified: true,
       });
+      await Admin.create({
+        name: 'Primary Admin',
+        email: 'aliechame07@gmail.com',
+        passwordHash: await bcrypt.hash('AdminInitial123!', 10),
+        role: 'admin',
+      });
     });
 
-    it('always returns HTTP 200 on forgot-password (anti-enumeration)', async () => {
-      // Existing user
+    it('always returns generic HTTP 200 on forgot-password without returning code (anti-enumeration)', async () => {
       const resExisting = await request(app)
         .post('/api/auth/forgot-password')
         .send({ email: 'reset_user@example.com' });
       expect(resExisting.status).toBe(200);
+      expect(resExisting.body.message).toMatch(/If an account exists/i);
+      expect(resExisting.body.data).not.toHaveProperty('code');
+      expect(resExisting.body.data).not.toHaveProperty('previewCode');
       expect(sendResetSpy).toHaveBeenCalledTimes(1);
 
-      // Nonexistent user
+      const emailedCode = sendResetSpy.mock.calls[0][1];
+      expect(emailedCode).toMatch(/^\d{6}$/);
+
+      // DB stores hashed code, not raw code
+      const dbUser = await User.findOne({ email: 'reset_user@example.com' });
+      expect(dbUser.resetToken).toBe(hashToken(emailedCode));
+      expect(dbUser.resetToken).not.toBe(emailedCode);
+      expect(dbUser.resetTokenExpiry.getTime()).toBeGreaterThan(Date.now() + 14 * 60 * 1000);
+
+      // Unknown email gets identical generic HTTP 200 and triggers no email
       const resNonExisting = await request(app)
         .post('/api/auth/forgot-password')
         .send({ email: 'doesnotexist@example.com' });
       expect(resNonExisting.status).toBe(200);
-      // Spy should not have been called a second time
+      expect(resNonExisting.body.message).toBe(resExisting.body.message);
+      expect(sendResetSpy).toHaveBeenCalledTimes(1);
+
+      // Even in production mode, API response never includes verification code
+      const prevEnv = process.env.NODE_ENV;
+      process.env.NODE_ENV = 'production';
+      try {
+        const prodRes = await request(app)
+          .post('/api/auth/forgot-password')
+          .send({ email: 'aliechame07@gmail.com' });
+        expect(prodRes.status).toBe(200);
+        expect(JSON.stringify(prodRes.body)).not.toMatch(/\d{6}/);
+      } finally {
+        process.env.NODE_ENV = prevEnv;
+      }
+    });
+
+    it('enforces 60-second resend cooldown for repeat reset requests', async () => {
+      const first = await request(app)
+        .post('/api/auth/forgot-password')
+        .send({ email: 'reset_user@example.com' });
+      expect(first.status).toBe(200);
+
+      const second = await request(app)
+        .post('/api/auth/forgot-password')
+        .send({ email: 'reset_user@example.com' });
+      expect(second.status).toBe(429);
+      expect(second.body.remainingSeconds).toBeGreaterThan(0);
       expect(sendResetSpy).toHaveBeenCalledTimes(1);
     });
 
-    it('resets password with valid token, updates DB hash, and allows login with new password', async () => {
-      const rawToken = generateRandomToken();
-      const hashedToken = hashToken(rawToken);
+    it('resets customer password with valid 6-digit code, invalidates code & prior sessions, and blocks reuse', async () => {
+      // Login before reset to get active session cookie
+      const priorLogin = await request(app)
+        .post('/api/auth/login')
+        .send({ email: 'reset_user@example.com', password: 'initialPassword123' });
+      expect(priorLogin.status).toBe(200);
+      const oldCookie = priorLogin.headers['set-cookie'];
 
-      const user = await User.findOne({ email: 'reset_user@example.com' });
-      user.resetToken = hashedToken;
-      user.resetTokenExpiry = new Date(Date.now() + 60 * 60 * 1000);
-      await user.save();
+      await request(app)
+        .post('/api/auth/forgot-password')
+        .send({ email: 'reset_user@example.com' });
+      const rawCode = sendResetSpy.mock.calls[0][1];
 
       const res = await request(app)
         .post('/api/auth/reset-password')
         .send({
-          token: rawToken,
+          email: 'reset_user@example.com',
+          code: rawCode,
           password: 'brandNewPassword456',
         });
 
       expect(res.status).toBe(200);
       expect(res.body.success).toBe(true);
 
-      // Verify token invalidated in DB
+      // Code invalidated & tokenVersion bumped
       const updatedUser = await User.findOne({ email: 'reset_user@example.com' });
       expect(updatedUser.resetToken).toBeNull();
       expect(updatedUser.resetTokenExpiry).toBeNull();
+      expect(updatedUser.tokenVersion).toBe(1);
 
-      // Old password should fail
+      // Prior active session cookie is revoked
+      const meWithOldCookie = await request(app)
+        .get('/api/auth/me')
+        .set('Cookie', oldCookie);
+      expect(meWithOldCookie.status).toBe(401);
+
+      // Reusing the same code fails
+      const reuseRes = await request(app)
+        .post('/api/auth/reset-password')
+        .send({
+          email: 'reset_user@example.com',
+          code: rawCode,
+          password: 'anotherPassword789',
+        });
+      expect(reuseRes.status).toBe(400);
+
+      // Old password fails, new password succeeds
       const oldLogin = await request(app)
         .post('/api/auth/login')
         .send({ email: 'reset_user@example.com', password: 'initialPassword123' });
       expect(oldLogin.status).toBe(401);
 
-      // New password should succeed
       const newLogin = await request(app)
         .post('/api/auth/login')
         .send({ email: 'reset_user@example.com', password: 'brandNewPassword456' });
       expect(newLogin.status).toBe(200);
     });
 
-    it('rejects password reset with invalid token (HTTP 400)', async () => {
-      const res = await request(app)
+    it('supports administrator password reset cleanly without touching customer accounts', async () => {
+      const admReq = await request(app)
+        .post('/api/auth/forgot-password')
+        .send({ email: 'aliechame07@gmail.com' });
+      expect(admReq.status).toBe(200);
+      expect(sendResetSpy).toHaveBeenCalledTimes(1);
+      const adminCode = sendResetSpy.mock.calls[0][1];
+
+      const resetRes = await request(app)
         .post('/api/auth/reset-password')
         .send({
-          token: 'invalid_raw_token',
-          password: 'newPassword123',
+          email: 'aliechame07@gmail.com',
+          code: adminCode,
+          password: 'AdminUpdatedPass#2026',
         });
+      expect(resetRes.status).toBe(200);
 
-      expect(res.status).toBe(400);
-      expect(res.body.success).toBe(false);
+      // Admin logs in with new password
+      const adminLoginRes = await request(app)
+        .post('/api/auth/admin-login')
+        .send({
+          email: 'aliechame07@gmail.com',
+          password: 'AdminUpdatedPass#2026',
+        });
+      expect(adminLoginRes.status).toBe(200);
+      expect(adminLoginRes.body.data.admin.role).toBe('admin');
+
+      // No customer account created for admin email & customer registration is blocked with 409
+      const dupCustomer = await User.findOne({ email: 'aliechame07@gmail.com' });
+      expect(dupCustomer).toBeNull();
     });
 
-    it('rejects password reset with expired token (HTTP 400)', async () => {
-      const rawToken = generateRandomToken();
-      const hashedToken = hashToken(rawToken);
-
+    it('rejects incorrect code, locks after 5 failed attempts, and rejects expired code', async () => {
+      const rawCode = generateVerificationCode();
       const user = await User.findOne({ email: 'reset_user@example.com' });
-      user.resetToken = hashedToken;
-      user.resetTokenExpiry = new Date(Date.now() - 5000); // expired
+      user.resetToken = hashToken(rawCode);
+      user.resetTokenExpiry = new Date(Date.now() + 15 * 60 * 1000);
+      user.resetCodeAttempts = 0;
       await user.save();
 
-      const res = await request(app)
-        .post('/api/auth/reset-password')
-        .send({
-          token: rawToken,
-          password: 'newPassword123',
-        });
+      const wrongCode = rawCode === '123456' ? '654321' : '123456';
+      for (let i = 0; i < 4; i += 1) {
+        // eslint-disable-next-line no-await-in-loop
+        const attemptRes = await request(app)
+          .post('/api/auth/reset-password')
+          .send({ email: 'reset_user@example.com', code: wrongCode, password: 'newPassword123' });
+        expect(attemptRes.status).toBe(400);
+      }
 
-      expect(res.status).toBe(400);
-      expect(res.body.success).toBe(false);
+      // 5th wrong attempt triggers lockout (429) and invalidates code
+      const fifthAttempt = await request(app)
+        .post('/api/auth/reset-password')
+        .send({ email: 'reset_user@example.com', code: wrongCode, password: 'newPassword123' });
+      expect(fifthAttempt.status).toBe(429);
+
+      const lockedUser = await User.findOne({ email: 'reset_user@example.com' });
+      expect(lockedUser.resetToken).toBeNull();
+
+      // Expired code rejection
+      lockedUser.resetToken = hashToken(rawCode);
+      lockedUser.resetTokenExpiry = new Date(Date.now() - 5000);
+      lockedUser.resetCodeAttempts = 0;
+      await lockedUser.save();
+
+      const expiredRes = await request(app)
+        .post('/api/auth/reset-password')
+        .send({ email: 'reset_user@example.com', code: rawCode, password: 'newPassword123' });
+      expect(expiredRes.status).toBe(400);
+      expect(expiredRes.body.message).toMatch(/expired/i);
+    });
+
+    it('handles Google-only accounts safely without creating or overwriting a local password', async () => {
+      const noticeSpy = jest.spyOn(EmailService, 'sendGoogleOnlyResetNoticeEmail').mockResolvedValue({});
+      await User.create({
+        name: 'Google Only Customer',
+        email: 'google_only@example.com',
+        googleId: 'g_only_sub_123',
+        authProvider: 'google',
+        isVerified: true,
+      });
+
+      const reqRes = await request(app)
+        .post('/api/auth/forgot-password')
+        .send({ email: 'google_only@example.com' });
+      expect(reqRes.status).toBe(200);
+      expect(reqRes.body.message).toMatch(/If an account exists/i);
+      expect(sendResetSpy).not.toHaveBeenCalled();
+      expect(noticeSpy).toHaveBeenCalledWith('google_only@example.com');
+
+      const resetRes = await request(app)
+        .post('/api/auth/reset-password')
+        .send({ email: 'google_only@example.com', code: '123456', password: 'SneakyPassword123!' });
+      expect(resetRes.status).toBe(400);
+      expect(resetRes.body.message).toMatch(/Google Sign-In/i);
+
+      const untouched = await User.findOne({ email: 'google_only@example.com' });
+      expect(untouched.passwordHash).toBeUndefined();
+      noticeSpy.mockRestore();
+    });
+
+    it('renders Manna Crust reset code email template with security notices and no passwords', async () => {
+      sendResetSpy.mockRestore();
+      const sendMailMock = jest.fn().mockResolvedValue({ messageId: 'reset-tpl-1' });
+      const transporterSpy = jest.spyOn(EmailService, 'getTransporter').mockReturnValue({
+        sendMail: sendMailMock,
+      });
+
+      await EmailService.sendPasswordResetEmail('customer@example.com', '847291');
+      expect(sendMailMock).toHaveBeenCalledTimes(1);
+      const mail = sendMailMock.mock.calls[0][0];
+      expect(mail.to).toBe('customer@example.com');
+      expect(mail.html).toContain('Manna Crust');
+      expect(mail.html).toContain('847291');
+      expect(mail.html).toMatch(/15 minutes/i);
+      expect(mail.html).toMatch(/Do not share this code/i);
+      expect(mail.text).toMatch(/did not request/i);
+
+      transporterSpy.mockRestore();
+      sendResetSpy = jest.spyOn(EmailService, 'sendPasswordResetEmail').mockResolvedValue({});
+    });
+
+    it('seedAdmin defaults to aliechame07@gmail.com and migrates legacy admin email without duplicate', async () => {
+      await Admin.deleteMany({});
+      const legacyHash = await bcrypt.hash('LegacyPass123!', 10);
+      await Admin.create({
+        name: 'System Administrator',
+        email: 'admin@pizzaapp.dev',
+        passwordHash: legacyHash,
+        role: 'admin',
+      });
+
+      const prevAdminEmail = process.env.ADMIN_EMAIL;
+      delete process.env.ADMIN_EMAIL;
+      try {
+        await seedAdmin();
+        const admins = await Admin.find({});
+        expect(admins).toHaveLength(1);
+        expect(admins[0].email).toBe('aliechame07@gmail.com');
+        expect(admins[0].passwordHash).toBe(legacyHash);
+      } finally {
+        if (prevAdminEmail !== undefined) {
+          process.env.ADMIN_EMAIL = prevAdminEmail;
+        }
+      }
     });
   });
 });

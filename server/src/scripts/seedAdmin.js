@@ -3,14 +3,14 @@ const mongoose = require('mongoose');
 const bcrypt = require('bcryptjs');
 const Admin = require('../models/Admin.model');
 const connectDB = require('../config/db');
-const { BCRYPT_SALT_ROUNDS } = require('../config/constants');
+const { BCRYPT_SALT_ROUNDS, PRIMARY_ADMIN_EMAIL } = require('../config/constants');
 
 /**
  * Seed an administrator account if one does not already exist.
  * Idempotent: Skips creation if the admin email is already present.
  */
 const seedAdmin = async () => {
-  const adminEmail = (process.env.ADMIN_EMAIL || 'admin@pizzaapp.dev').toLowerCase().trim();
+  const adminEmail = (process.env.ADMIN_EMAIL || PRIMARY_ADMIN_EMAIL).toLowerCase().trim();
   const adminPassword = process.env.ADMIN_PASSWORD || 'Admin@123456';
   const adminName = process.env.ADMIN_NAME || 'System Administrator';
 
@@ -18,6 +18,17 @@ const seedAdmin = async () => {
   if (existingAdmin) {
     console.log(`Admin account already exists for ${adminEmail}. Skipping seed.`);
     return existingAdmin;
+  }
+
+  // Migrate legacy dev admin record in-place without duplicating accounts or resetting password
+  if (adminEmail === PRIMARY_ADMIN_EMAIL) {
+    const legacyAdmin = await Admin.findOne({ email: 'admin@pizzaapp.dev' });
+    if (legacyAdmin) {
+      legacyAdmin.email = adminEmail;
+      await legacyAdmin.save();
+      console.log(`Updated legacy admin account email to ${adminEmail}.`);
+      return legacyAdmin;
+    }
   }
 
   const passwordHash = await bcrypt.hash(adminPassword, BCRYPT_SALT_ROUNDS);

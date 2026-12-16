@@ -124,7 +124,7 @@ sequenceDiagram
 ## 🚀 Core Capabilities & Production Hardening
 
 ### Customer Experience
-- **Authentication & Account Security:** Email/password registration with 6-digit Brevo SMTP verification codes, forgot/reset password tokens, and customer-only Google OAuth 2.0 / OpenID Connect login with deterministic account linking.
+- **Authentication & Account Security:** Email/password registration with 6-digit Brevo SMTP verification codes, 6-digit verification code password resets (supporting both customers and administrators), and Google OAuth 2.0 / OpenID Connect login with deterministic verified-account linking.
 - **Session Hardening:** Signed JWTs stored in `httpOnly` cookies with `tokenVersion` checks so logout immediately invalidates active tokens.
 - **Interactive Pizza Builder:** 4-step guided builder across 5 crust bases, 5 sauces, 4 cheeses, and 7 optional vegetable toppings with live ETB subtotal calculation and multi-quantity checkout.
 - **Resilient Chapa Checkout:** Server-authoritative ETB price calculation, Chapa hosted checkout integration, idempotent payment verification, and HMAC webhook signature verification (`req.rawBody`).
@@ -239,7 +239,7 @@ CLIENT_ORIGIN=http://localhost:5173
 # Auth / JWT (production requires >= 32 non-placeholder characters)
 JWT_SECRET=replace_with_a_strong_random_secret_at_least_32_chars
 
-# Google OAuth 2.0 (Customer-Only)
+# Google OAuth 2.0 (Customer & Linked Admin)
 GOOGLE_CLIENT_ID=...
 GOOGLE_CLIENT_SECRET=...
 GOOGLE_CALLBACK_URL=http://localhost:5001/api/auth/google/callback
@@ -258,7 +258,8 @@ EMAIL_PORT=587
 EMAIL_USER=...
 EMAIL_PASS=...
 EMAIL_FROM=orders@yourverifieddomain.com
-ADMIN_ALERT_EMAIL=admin@example.com
+ADMIN_EMAIL=aliechame07@gmail.com
+ADMIN_ALERT_EMAIL=aliechame07@gmail.com
 CRON_SCHEDULE=*/30 * * * *
 LOW_STOCK_THRESHOLD=20
 ```
@@ -360,7 +361,7 @@ Automated checks run on every push and pull request to `main` / `master` via [`.
 
 ### Development Admin Seed Defaults
 For local testing, `npm run seed` (`server/src/scripts/seedAdmin.js`) seeds an admin account at `/admin/login`:
-- **Email:** `admin@pizzaapp.dev` (override via `ADMIN_EMAIL`)
+- **Email:** `aliechame07@gmail.com` (override via `ADMIN_EMAIL`)
 - **Password:** `Admin@123456` (override via `ADMIN_PASSWORD`)
 
 > [!CAUTION]

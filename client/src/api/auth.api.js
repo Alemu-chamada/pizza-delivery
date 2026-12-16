@@ -10,8 +10,8 @@ export const register = async ({ name, email, password }) => {
   return response.data;
 };
 
-export const login = async ({ email, password }) => {
-  const response = await api.post('/auth/login', { email, password });
+export const login = async ({ email, password, rememberMe = false }) => {
+  const response = await api.post('/auth/login', { email, password, rememberMe });
   return response.data;
 };
 
@@ -50,8 +50,8 @@ export const forgotPassword = async (email) => {
   return response.data;
 };
 
-export const resetPassword = async ({ token, password }) => {
-  const response = await api.post('/auth/reset-password', { token, password });
+export const resetPassword = async ({ email, code, password }) => {
+  const response = await api.post('/auth/reset-password', { email, code, password });
   return response.data;
 };
 

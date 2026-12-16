@@ -138,19 +138,11 @@ export function Footer() {
         {/* Horizontal Divider */}
         <div className="my-10 border-t border-stone-800" />
 
-        {/* Clean Bottom Bar with Subtle Admin Sign-In */}
+        {/* Clean Bottom Bar */}
         <div className="flex flex-col items-center justify-between gap-4 text-xs text-stone-500 sm:flex-row">
           <p>© {new Date().getFullYear()} Manna Crust Pizza Delivery. All rights reserved.</p>
           <div className="flex flex-wrap items-center justify-center gap-4 sm:justify-end">
-            <span>OASIS Infobyte Web Development Internship Project</span>
-            <span className="text-stone-700 hidden sm:inline">·</span>
-            <Link
-              to="/admin/login"
-              className="inline-flex items-center gap-1.5 text-stone-500 transition-colors hover:text-stone-300"
-            >
-              <Shield size={12} className="text-stone-500" />
-              Admin sign in
-            </Link>
+            <span>Crafted Fresh Daily · Artisan Wood-Fired Pizza</span>
           </div>
         </div>
       </div>

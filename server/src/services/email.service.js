@@ -1,4 +1,8 @@
 const nodemailer = require('nodemailer');
+const {
+  PRIMARY_ADMIN_EMAIL,
+  RESET_CODE_EXPIRY_MINUTES,
+} = require('../config/constants');
 
 class EmailService {
   /**
@@ -106,12 +110,122 @@ class EmailService {
   }
 
   /**
-   * Send password reset email with raw token.
+   * Send 6-digit password reset verification code email.
    * @param {string} to - Recipient email address
-   * @param {string} rawToken - Raw UUID reset token
+   * @param {string} code - 6-digit verification code
+   * @param {number} [expiryMinutes] - Expiration window in minutes
+   * @returns {Promise<object>} Nodemailer send result
+   */
+  static async sendPasswordResetCodeEmail(to, code, expiryMinutes = RESET_CODE_EXPIRY_MINUTES) {
+    const from = process.env.EMAIL_FROM || 'Manna Crust <noreply@mannacrust.com>';
+
+    const mailOptions = {
+      from,
+      to,
+      subject: 'Password Reset Verification Code — Manna Crust',
+      text: [
+        'Manna Crust — Password Reset Request',
+        '',
+        `Your 6-digit password reset verification code is: ${code}`,
+        '',
+        `This code will expire in ${expiryMinutes} minutes.`,
+        'For your security, do not share this code with anyone. Manna Crust staff will never ask for your verification code.',
+        '',
+        'If you did not request a password reset, you can safely ignore this email—your current password has not been changed. If you suspect unauthorized activity, please sign in and update your password immediately.',
+      ].join('\n'),
+      html: `
+        <div style="font-family: 'Plus Jakarta Sans', Arial, sans-serif; max-width: 560px; margin: 0 auto; padding: 32px; background-color: #faf7f2; border-radius: 16px; border: 1px solid #e7e5e4;">
+          <div style="text-align: center; margin-bottom: 24px;">
+            <h1 style="color: #c2410c; margin: 0; font-size: 26px; font-weight: 800;">Manna Crust</h1>
+            <p style="color: #78716c; font-size: 13px; margin-top: 4px;">Artisan Pizza Delivery</p>
+          </div>
+          <div style="background-color: #ffffff; padding: 28px; border-radius: 12px; border: 1px solid #e7e5e4; text-align: center;">
+            <h2 style="color: #1c1917; margin-top: 0; font-size: 20px;">Reset Your Password</h2>
+            <p style="color: #57534e; font-size: 14px; line-height: 1.6; margin-bottom: 24px;">
+              We received a request to reset the password for your Manna Crust account. Enter the 6-digit verification code below to continue:
+            </p>
+            <div style="background-color: #f5f5f4; border: 2px dashed #c2410c; border-radius: 12px; padding: 18px 24px; display: inline-block; margin-bottom: 24px;">
+              <span style="font-size: 32px; font-weight: 800; letter-spacing: 8px; color: #c2410c; font-family: monospace;">${code}</span>
+            </div>
+            <p style="color: #44403c; font-size: 13px; line-height: 1.6; margin: 0 0 12px;">
+              This verification code expires in <strong>${expiryMinutes} minutes</strong>.
+            </p>
+            <p style="color: #b91c1c; font-size: 12px; font-weight: 600; line-height: 1.5; margin: 0 0 16px; background-color: #fef2f2; border: 1px solid #fecaca; border-radius: 8px; padding: 10px 12px;">
+              Do not share this code with anyone. Manna Crust will never call or email asking for your verification code.
+            </p>
+            <p style="color: #78716c; font-size: 12px; line-height: 1.5; margin: 0;">
+              Didn&apos;t request a password reset? You can safely ignore this email and no changes will be made to your account. If you are concerned about unauthorized access, please review your account security.
+            </p>
+          </div>
+          <p style="text-align: center; color: #a8a29e; font-size: 11px; margin-top: 24px;">
+            &copy; ${new Date().getFullYear()} Manna Crust Pizza Delivery. All rights reserved.
+          </p>
+        </div>
+      `,
+    };
+
+    const transporter = EmailService.getTransporter();
+    return transporter.sendMail(mailOptions);
+  }
+
+  /**
+   * Send notice when a password reset is requested on a Google-only account.
+   * Prevents silent local password creation while helping the legitimate owner.
+   * @param {string} to - Recipient email address
+   * @returns {Promise<object>} Nodemailer send result
+   */
+  static async sendGoogleOnlyResetNoticeEmail(to) {
+    const from = process.env.EMAIL_FROM || 'Manna Crust <noreply@mannacrust.com>';
+
+    const mailOptions = {
+      from,
+      to,
+      subject: 'Sign-In Assistance — Manna Crust',
+      text: [
+        'Manna Crust — Account Sign-In Information',
+        '',
+        'We received a password reset request for this email address.',
+        'Your Manna Crust account uses Google Sign-In and does not have a separate local password.',
+        'To access your account, please return to Manna Crust and choose "Continue with Google".',
+        '',
+        'If you did not request this email, you can safely ignore it.',
+      ].join('\n'),
+      html: `
+        <div style="font-family: 'Plus Jakarta Sans', Arial, sans-serif; max-width: 560px; margin: 0 auto; padding: 32px; background-color: #faf7f2; border-radius: 16px; border: 1px solid #e7e5e4;">
+          <div style="text-align: center; margin-bottom: 24px;">
+            <h1 style="color: #c2410c; margin: 0; font-size: 26px; font-weight: 800;">Manna Crust</h1>
+            <p style="color: #78716c; font-size: 13px; margin-top: 4px;">Artisan Pizza Delivery</p>
+          </div>
+          <div style="background-color: #ffffff; padding: 28px; border-radius: 12px; border: 1px solid #e7e5e4;">
+            <h2 style="color: #1c1917; margin-top: 0; font-size: 20px;">Google Sign-In Account</h2>
+            <p style="color: #57534e; font-size: 14px; line-height: 1.6;">
+              We received a password reset request for your Manna Crust account. Your account is linked exclusively to <strong>Google Sign-In</strong> and does not use a local password.
+            </p>
+            <p style="color: #57534e; font-size: 14px; line-height: 1.6;">
+              Please return to the login page and click <strong>Continue with Google</strong> to sign in safely.
+            </p>
+            <p style="color: #78716c; font-size: 12px; line-height: 1.5; margin-top: 16px;">
+              If you did not make this request, you can safely ignore this message.
+            </p>
+          </div>
+        </div>
+      `,
+    };
+
+    const transporter = EmailService.getTransporter();
+    return transporter.sendMail(mailOptions);
+  }
+
+  /**
+   * Send password reset email (supports 6-digit verification codes or legacy token).
+   * @param {string} to - Recipient email address
+   * @param {string} rawToken - 6-digit reset code or raw reset token
    * @returns {Promise<object>} Nodemailer send result
    */
   static async sendPasswordResetEmail(to, rawToken) {
+    if (typeof rawToken === 'string' && /^\d{6}$/.test(rawToken.trim())) {
+      return EmailService.sendPasswordResetCodeEmail(to, rawToken.trim());
+    }
     const clientOrigin = process.env.CLIENT_ORIGIN || 'http://localhost:5173';
     const resetUrl = `${clientOrigin}/reset-password?token=${rawToken}`;
     const from = process.env.EMAIL_FROM || 'Manna Crust <noreply@mannacrust.com>';
@@ -140,6 +254,21 @@ class EmailService {
   }
 
   /**
+   * Resolve administrator alert email recipient cleanly without old dev placeholders.
+   * @returns {string}
+   */
+  static getAdminAlertEmail() {
+    const configured = process.env.ADMIN_ALERT_EMAIL || process.env.ADMIN_EMAIL;
+    if (!configured || configured.trim() === '') {
+      console.warn(
+        `[EmailService] ADMIN_ALERT_EMAIL is not configured. Falling back to ${PRIMARY_ADMIN_EMAIL}`,
+      );
+      return PRIMARY_ADMIN_EMAIL;
+    }
+    return configured.trim();
+  }
+
+  /**
    * Send compensating alert email to administrator when an inventory decrement
    * fails in degraded fallback mode (standalone MongoDB / no transaction support).
    * Plan Reference: project_plan.md §9.7
@@ -147,14 +276,8 @@ class EmailService {
    * @returns {Promise<object>} Nodemailer send result
    */
   static async sendInventoryFailureAlert({ orderId, optionId, reason }) {
-    let adminEmail = process.env.ADMIN_ALERT_EMAIL;
-    if (!adminEmail || adminEmail.trim() === '') {
-      console.warn(
-        '[EmailService] ADMIN_ALERT_EMAIL is not configured. Falling back to admin@pizzaapp.dev',
-      );
-      adminEmail = 'admin@pizzaapp.dev';
-    }
-    const from = process.env.EMAIL_FROM || 'noreply@pizzaapp.dev';
+    const adminEmail = EmailService.getAdminAlertEmail();
+    const from = process.env.EMAIL_FROM || 'Manna Crust <noreply@mannacrust.com>';
 
     const mailOptions = {
       from,
@@ -190,14 +313,8 @@ class EmailService {
       return null;
     }
 
-    let adminEmail = process.env.ADMIN_ALERT_EMAIL;
-    if (!adminEmail || adminEmail.trim() === '') {
-      console.warn(
-        '[EmailService] ADMIN_ALERT_EMAIL is not configured. Falling back to admin@pizzaapp.dev',
-      );
-      adminEmail = 'admin@pizzaapp.dev';
-    }
-    const from = process.env.EMAIL_FROM || 'noreply@pizzaapp.dev';
+    const adminEmail = EmailService.getAdminAlertEmail();
+    const from = process.env.EMAIL_FROM || 'Manna Crust <noreply@mannacrust.com>';
 
     const plainTextList = items
       .map((item) => `- ${item.name} (${item.category}): Current Stock = ${item.currentStock} ${item.unit || 'units'} (Threshold: ${item.lowStockThreshold} ${item.unit || 'units'})`)

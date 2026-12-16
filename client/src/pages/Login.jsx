@@ -16,6 +16,7 @@ export function Login() {
   const [form, setForm] = useState({
     email: location.state?.email || "",
     password: "",
+    rememberMe: false,
   });
   const [errors, setErrors] = useState({});
   const [serverError, setServerError] = useState("");
@@ -27,7 +28,9 @@ export function Login() {
       const errorMap = {
         cancelled: 'Google sign-in was cancelled.',
         google_cancelled: 'Google sign-in was cancelled.',
-        admin_oauth_prohibited: 'Admin accounts cannot sign in using Google. Please use the Admin portal.',
+        admin_oauth_prohibited: 'Admin accounts cannot sign in here. Please use the Admin portal.',
+        admin_oauth_unauthorized: 'This Google account is not authorized for administrator access.',
+        google_account_mismatch: 'This Google account does not match the linked administrator identity.',
         google_oauth_not_configured: 'Google OAuth is not configured yet in server environment.',
         unverified_google_email: 'Your Google email is unverified. Please verify your email with Google first.',
         invalid_state: 'Security verification failed during Google sign-in. Please try again.',
@@ -55,6 +58,7 @@ export function Login() {
         const res = await login({
           email: form.email.trim().toLowerCase(),
           password: form.password,
+          rememberMe: form.rememberMe,
         });
         if (res?.success) {
           const userObj = res?.data?.user || res?.data?.data?.user || res?.user;
@@ -144,10 +148,16 @@ export function Login() {
           onChange={(e) => setForm({ ...form, password: e.target.value })}
           error={errors.password}
         />
-        <div className="flex justify-between items-center text-sm">
-          <Link className="font-bold text-stone-500 hover:text-tomato" to="/admin/login">
-            Admin sign in →
-          </Link>
+        <label className="flex items-center gap-2.5 text-xs font-semibold text-stone-600">
+          <input
+            type="checkbox"
+            checked={form.rememberMe}
+            onChange={(e) => setForm({ ...form, rememberMe: e.target.checked })}
+            className="h-4 w-4 accent-tomato"
+          />
+          Keep me signed in on this device (7 days)
+        </label>
+        <div className="flex justify-end items-center text-sm">
           <Link className="font-bold text-tomato hover:underline" to="/forgot-password">
             Forgot password?
           </Link>

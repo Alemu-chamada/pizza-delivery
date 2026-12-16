@@ -22,12 +22,33 @@ const adminSchema = new mongoose.Schema({
     type: String,
     required: true,
   },
+  googleId: {
+    type: String,
+    sparse: true,
+    index: true,
+  },
   role: {
     type: String,
     enum: ['admin'],
     default: 'admin',
   },
   tokenVersion: {
+    type: Number,
+    default: 0,
+  },
+  resetToken: {
+    type: String,
+    default: null,
+  },
+  resetTokenExpiry: {
+    type: Date,
+    default: null,
+  },
+  resetCodeResendAfter: {
+    type: Date,
+    default: null,
+  },
+  resetCodeAttempts: {
     type: Number,
     default: 0,
   },

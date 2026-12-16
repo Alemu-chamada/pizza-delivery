@@ -117,6 +117,13 @@ app.get('/health', (req, res) => {
   });
 });
 
+// Prevent caching of authenticated API responses
+app.use(['/api/auth', '/api/orders', '/api/admin'], (req, res, next) => {
+  res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate, private');
+  res.setHeader('Pragma', 'no-cache');
+  next();
+});
+
 // Mount API routes
 app.use('/api/auth', authRoutes);
 app.use('/api/pizza-options', pizzaOptionsRoutes);

@@ -1,4 +1,5 @@
 const crypto = require('crypto');
+const jwt = require('jsonwebtoken');
 const request = require('supertest');
 const mongoose = require('mongoose');
 const bcrypt = require('bcryptjs');
@@ -139,6 +140,34 @@ describe('Production Hardening Integration Tests', () => {
         .set('Cookie', customerCookie);
       expect(afterLogout.status).toBe(401);
       expect(afterLogout.body.message).toMatch(/revoked/i);
+    });
+
+    it('issues a session cookie by default, persistent cookie only with rememberMe, and rejects stale session versions', async () => {
+      const sessionLogin = await request(app)
+        .post('/api/auth/login')
+        .send({ email: 'abebe@customer.dev', password: 'StrongPass123!' });
+      expect(sessionLogin.status).toBe(200);
+      expect(sessionLogin.headers['cache-control']).toMatch(/no-store/i);
+      const sessionCookieHeader = sessionLogin.headers['set-cookie'][0];
+      expect(sessionCookieHeader).not.toMatch(/Max-Age=/i);
+
+      const rememberLogin = await request(app)
+        .post('/api/auth/login')
+        .send({ email: 'abebe@customer.dev', password: 'StrongPass123!', rememberMe: true });
+      expect(rememberLogin.status).toBe(200);
+      expect(rememberLogin.headers['set-cookie'][0]).toMatch(/Max-Age=604800/i);
+
+      // Legacy cookie signed without AUTH_SESSION_VERSION (sv) must be rejected & cleared
+      const legacyToken = jwt.sign(
+        { id: customerUser._id, role: 'customer', tokenVersion: 0 },
+        process.env.JWT_SECRET,
+        { expiresIn: '7d' },
+      );
+      const staleRes = await request(app)
+        .get('/api/auth/me')
+        .set('Cookie', [`token=${legacyToken}`]);
+      expect(staleRes.status).toBe(401);
+      expect(staleRes.headers['set-cookie']).toBeDefined();
     });
   });
 

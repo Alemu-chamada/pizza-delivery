@@ -5,7 +5,6 @@ const Admin = require('../models/Admin.model');
 const EmailService = require('../services/email.service');
 const GoogleAuthService = require('../services/googleAuth.service');
 const {
-  generateRandomToken,
   generateVerificationCode,
   hashToken,
 } = require('../utils/generateToken');
@@ -14,10 +13,31 @@ const { successResponse, errorResponse } = require('../utils/apiResponse');
 const { getClientOrigins } = require('../config/env');
 const {
   BCRYPT_SALT_ROUNDS,
+  PASSWORD_MIN_LENGTH,
   VERIFICATION_CODE_EXPIRY_MINUTES,
   VERIFICATION_RESEND_COOLDOWN_SECONDS,
-  RESET_TOKEN_EXPIRY_HOURS,
+  RESET_CODE_EXPIRY_MINUTES,
+  RESET_CODE_RESEND_COOLDOWN_SECONDS,
+  RESET_CODE_MAX_ATTEMPTS,
 } = require('../config/constants');
+
+const unknownResetCooldowns = new Map();
+
+const hashesMatch = (candidateHash, storedHash) => {
+  if (!candidateHash || !storedHash || candidateHash.length !== storedHash.length) {
+    return false;
+  }
+  return crypto.timingSafeEqual(
+    Buffer.from(candidateHash, 'utf8'),
+    Buffer.from(storedHash, 'utf8'),
+  );
+};
+
+const findResetAccountByEmail = async (normalizedEmail) => {
+  const admin = await Admin.findOne({ email: normalizedEmail });
+  if (admin) return admin;
+  return User.findOne({ email: normalizedEmail });
+};
 
 /**
  * Customer Registration
@@ -27,9 +47,12 @@ const register = async (req, res) => {
   const { name, email, password } = req.body;
   const normalizedEmail = email.toLowerCase().trim();
 
-  // Check if account already exists
-  const existingUser = await User.findOne({ email: normalizedEmail });
-  if (existingUser) {
+  // Check if account already exists across customer or admin collections
+  const [existingUser, existingAdmin] = await Promise.all([
+    User.findOne({ email: normalizedEmail }),
+    Admin.findOne({ email: normalizedEmail }),
+  ]);
+  if (existingUser || existingAdmin) {
     return errorResponse(res, 'An account with this email already exists.', 409);
   }
 
@@ -278,8 +301,9 @@ const verifyEmail = async (req, res) => {
  * POST /api/auth/login
  */
 const login = async (req, res) => {
-  const { email, password } = req.body;
+  const { email, password, rememberMe = false } = req.body;
   const normalizedEmail = email.toLowerCase().trim();
+  const persistSession = Boolean(rememberMe);
 
   // 1. Check Customer account
   const user = await User.findOne({ email: normalizedEmail });
@@ -295,8 +319,8 @@ const login = async (req, res) => {
         id: user._id,
         role: user.role,
         tokenVersion: user.tokenVersion || 0,
-      });
-      sendTokenCookie(res, token);
+      }, { rememberMe: persistSession });
+      sendTokenCookie(res, token, { rememberMe: persistSession });
 
       return successResponse(
         res,
@@ -324,8 +348,8 @@ const login = async (req, res) => {
         id: admin._id,
         role: admin.role,
         tokenVersion: admin.tokenVersion || 0,
-      });
-      sendTokenCookie(res, token);
+      }, { rememberMe: persistSession });
+      sendTokenCookie(res, token, { rememberMe: persistSession });
 
       return successResponse(
         res,
@@ -358,8 +382,9 @@ const login = async (req, res) => {
  * POST /api/auth/admin-login
  */
 const adminLogin = async (req, res) => {
-  const { email, password } = req.body;
+  const { email, password, rememberMe = false } = req.body;
   const normalizedEmail = email.toLowerCase().trim();
+  const persistSession = Boolean(rememberMe);
 
   const admin = await Admin.findOne({ email: normalizedEmail });
   if (!admin) {
@@ -376,8 +401,8 @@ const adminLogin = async (req, res) => {
     id: admin._id,
     role: admin.role,
     tokenVersion: admin.tokenVersion || 0,
-  });
-  sendTokenCookie(res, token);
+  }, { rememberMe: persistSession });
+  sendTokenCookie(res, token, { rememberMe: persistSession });
 
   return successResponse(
     res,
@@ -420,73 +445,197 @@ const adminLogout = async (req, res) => {
 };
 
 /**
- * Forgot Password
+ * Forgot Password (6-digit email verification code for both Customer and Admin accounts)
  * POST /api/auth/forgot-password
  */
 const forgotPassword = async (req, res) => {
   const { email } = req.body;
-  const normalizedEmail = email.toLowerCase().trim();
-
-  const user = await User.findOne({ email: normalizedEmail });
-
-  // Security requirement: Always return 200 to prevent user enumeration
-  if (user) {
-    const rawResetToken = generateRandomToken();
-    const hashedResetToken = hashToken(rawResetToken);
-    const resetTokenExpiry = new Date(
-      Date.now() + RESET_TOKEN_EXPIRY_HOURS * 60 * 60 * 1000,
-    );
-
-    user.resetToken = hashedResetToken;
-    user.resetTokenExpiry = resetTokenExpiry;
-    await user.save();
-
-    try {
-      await EmailService.sendPasswordResetEmail(user.email, rawResetToken);
-    } catch (err) {
-      if (process.env.NODE_ENV !== 'test') {
-        console.error('Failed to send password reset email:', err.message);
-      }
-    }
+  if (!email || !/\S+@\S+\.\S+/.test(String(email))) {
+    return errorResponse(res, 'Please enter a valid email address.', 400);
   }
 
+  const normalizedEmail = String(email).toLowerCase().trim();
+  const account = await findResetAccountByEmail(normalizedEmail);
+  const now = Date.now();
+
+  if (account) {
+    if (account.resetCodeResendAfter && account.resetCodeResendAfter > new Date(now)) {
+      const remainingSeconds = Math.max(
+        1,
+        Math.ceil((account.resetCodeResendAfter.getTime() - now) / 1000),
+      );
+      return res.status(429).json({
+        success: false,
+        message: `Please wait ${remainingSeconds} seconds before requesting another reset code.`,
+        remainingSeconds,
+      });
+    }
+
+    const resendAfter = new Date(now + RESET_CODE_RESEND_COOLDOWN_SECONDS * 1000);
+
+    // Handle Google-only customer accounts safely without creating or overwriting a password
+    if (!account.passwordHash) {
+      account.resetToken = null;
+      account.resetTokenExpiry = null;
+      account.resetCodeAttempts = 0;
+      account.resetCodeResendAfter = resendAfter;
+      await account.save();
+
+      try {
+        await EmailService.sendGoogleOnlyResetNoticeEmail(account.email);
+      } catch (err) {
+        if (process.env.NODE_ENV !== 'test') {
+          console.error('Failed to send Google sign-in reset notice email:', err.message);
+        }
+      }
+    } else {
+      const rawCode = generateVerificationCode();
+      const hashedResetCode = hashToken(rawCode);
+      const resetTokenExpiry = new Date(
+        now + RESET_CODE_EXPIRY_MINUTES * 60 * 1000,
+      );
+
+      account.resetToken = hashedResetCode;
+      account.resetTokenExpiry = resetTokenExpiry;
+      account.resetCodeResendAfter = resendAfter;
+      account.resetCodeAttempts = 0;
+      await account.save();
+
+      try {
+        await EmailService.sendPasswordResetEmail(account.email, rawCode);
+      } catch (err) {
+        if (process.env.NODE_ENV !== 'test') {
+          console.error('Failed to send password reset code email:', err.message);
+        }
+      }
+    }
+  } else {
+    const unknownUntil = unknownResetCooldowns.get(normalizedEmail);
+    if (unknownUntil && unknownUntil > now) {
+      const remainingSeconds = Math.max(1, Math.ceil((unknownUntil - now) / 1000));
+      return res.status(429).json({
+        success: false,
+        message: `Please wait ${remainingSeconds} seconds before requesting another reset code.`,
+        remainingSeconds,
+      });
+    }
+    if (unknownResetCooldowns.size >= 5000) {
+      const firstKey = unknownResetCooldowns.keys().next().value;
+      unknownResetCooldowns.delete(firstKey);
+    }
+    unknownResetCooldowns.set(normalizedEmail, now + RESET_CODE_RESEND_COOLDOWN_SECONDS * 1000);
+  }
+
+  // Never reveal customer vs admin vs unknown account existence or return the reset code
   return successResponse(
     res,
-    {},
+    { cooldownSeconds: RESET_CODE_RESEND_COOLDOWN_SECONDS },
     200,
-    'If an account with that email exists, a password reset link has been sent.',
+    'If an account exists with that email address, a password reset code has been sent.',
   );
 };
 
 /**
- * Reset Password
+ * Reset Password using 6-digit verification code (Customer & Admin)
  * POST /api/auth/reset-password
  */
 const resetPassword = async (req, res) => {
-  const { token, password } = req.body;
+  const {
+    email,
+    code,
+    password,
+    newPassword,
+  } = req.body;
 
-  if (!token) {
-    return errorResponse(res, 'Reset token is required.', 400);
+  const candidatePassword = password || newPassword;
+  const normalizedEmail = typeof email === 'string' ? email.toLowerCase().trim() : '';
+  const normalizedCode = code !== undefined && code !== null ? String(code).trim() : '';
+
+  if (!normalizedEmail || !/\S+@\S+\.\S+/.test(normalizedEmail)) {
+    return errorResponse(res, 'Valid email is required.', 400);
   }
 
-  const hashedToken = hashToken(token);
-
-  const user = await User.findOne({
-    resetToken: hashedToken,
-    resetTokenExpiry: { $gt: new Date() },
-  });
-
-  if (!user) {
-    return errorResponse(res, 'Invalid or expired password reset token.', 400);
+  if (!/^\d{6}$/.test(normalizedCode)) {
+    return errorResponse(res, 'A valid 6-digit verification code is required.', 400);
   }
 
-  // Hash new password, invalidate token, and revoke active JWT sessions
-  const newPasswordHash = await bcrypt.hash(password, BCRYPT_SALT_ROUNDS);
-  user.passwordHash = newPasswordHash;
-  user.resetToken = null;
-  user.resetTokenExpiry = null;
-  user.tokenVersion = (user.tokenVersion || 0) + 1;
-  await user.save();
+  if (!candidatePassword || String(candidatePassword).length < PASSWORD_MIN_LENGTH) {
+    return errorResponse(
+      res,
+      `Password must be at least ${PASSWORD_MIN_LENGTH} characters.`,
+      400,
+    );
+  }
+
+  const account = await findResetAccountByEmail(normalizedEmail);
+
+  if (!account) {
+    return errorResponse(res, 'Invalid or expired password reset code.', 400);
+  }
+
+  // Google-only accounts without local passwords must never silently gain a password via reset
+  if (!account.passwordHash) {
+    return errorResponse(
+      res,
+      'This account uses Google Sign-In and does not have a local password. Please continue with Google.',
+      400,
+    );
+  }
+
+  if (!account.resetToken || !account.resetTokenExpiry) {
+    return errorResponse(res, 'Invalid or expired password reset code.', 400);
+  }
+
+  if (account.resetTokenExpiry <= new Date()) {
+    account.resetToken = null;
+    account.resetTokenExpiry = null;
+    account.resetCodeAttempts = 0;
+    await account.save();
+    return errorResponse(res, 'Password reset code has expired. Please request a new one.', 400);
+  }
+
+  if ((account.resetCodeAttempts || 0) >= RESET_CODE_MAX_ATTEMPTS) {
+    account.resetToken = null;
+    account.resetTokenExpiry = null;
+    await account.save();
+    return errorResponse(
+      res,
+      'Too many incorrect verification attempts. Please request a new reset code.',
+      429,
+    );
+  }
+
+  const hashedCode = hashToken(normalizedCode);
+  if (!hashesMatch(hashedCode, account.resetToken)) {
+    account.resetCodeAttempts = (account.resetCodeAttempts || 0) + 1;
+    const exceeded = account.resetCodeAttempts >= RESET_CODE_MAX_ATTEMPTS;
+    if (exceeded) {
+      account.resetToken = null;
+      account.resetTokenExpiry = null;
+    }
+    await account.save();
+
+    if (exceeded) {
+      return errorResponse(
+        res,
+        'Too many incorrect verification attempts. Please request a new reset code.',
+        429,
+      );
+    }
+    return errorResponse(res, 'Invalid or expired password reset code.', 400);
+  }
+
+  // Hash new password, clear reset code state, and revoke all existing JWT sessions
+  const newPasswordHash = await bcrypt.hash(String(candidatePassword), BCRYPT_SALT_ROUNDS);
+  account.passwordHash = newPasswordHash;
+  account.resetToken = null;
+  account.resetTokenExpiry = null;
+  account.resetCodeResendAfter = null;
+  account.resetCodeAttempts = 0;
+  account.tokenVersion = (account.tokenVersion || 0) + 1;
+  await account.save();
+
+  clearTokenCookie(res);
 
   return successResponse(
     res,
@@ -503,14 +652,26 @@ const resetPassword = async (req, res) => {
 const initiateGoogleAuth = async (req, res) => {
   const clientOrigin = getClientOrigins()[0] || 'http://localhost:5173';
   const from = req.query.from && req.query.from.startsWith('/') ? req.query.from : '/login';
+  const returnTo = req.query.returnTo || (from === '/admin/login' ? '/admin' : '/dashboard');
+  const portal = (
+    req.query.portal === 'admin'
+    || from === '/admin/login'
+    || returnTo.startsWith('/admin')
+  )
+    ? 'admin'
+    : 'customer';
 
   if (!GoogleAuthService.isConfigured()) {
     return res.redirect(`${clientOrigin}${from}?error=google_oauth_not_configured`);
   }
 
   const nonce = crypto.randomBytes(16).toString('hex');
-  const returnTo = req.query.returnTo || '/dashboard';
-  const statePayload = JSON.stringify({ nonce, returnTo, from });
+  const statePayload = JSON.stringify({
+    nonce,
+    returnTo,
+    from,
+    portal,
+  });
   const state = Buffer.from(statePayload).toString('base64url');
 
   res.cookie('google_oauth_state', nonce, {
@@ -553,7 +714,7 @@ const googleAuthCallback = async (req, res) => {
     // Default to empty state data
   }
 
-  const errorRedirectTarget = (stateData.from && stateData.from.startsWith('/'))
+  const errorRedirectTarget = (stateData.from && stateData.from.startsWith('/') && !stateData.from.startsWith('//'))
     ? stateData.from
     : '/login';
 
@@ -564,25 +725,38 @@ const googleAuthCallback = async (req, res) => {
     return res.redirect(`${clientOrigin}${errorRedirectTarget}?error=invalid_state`);
   }
 
-  const returnTo = (stateData.returnTo
+  const requestedReturnTo = (stateData.returnTo
     && stateData.returnTo.startsWith('/')
     && !stateData.returnTo.startsWith('//'))
     ? stateData.returnTo
     : '/dashboard';
 
+  const portal = stateData.portal === 'admin' ? 'admin' : 'customer';
+
   try {
     const payload = await GoogleAuthService.exchangeCodeForPayload(code);
-    const user = await GoogleAuthService.processGoogleUser(payload);
+    const account = await GoogleAuthService.processGoogleUser(payload, { portal });
     const token = signToken({
-      id: user._id,
-      role: user.role,
-      tokenVersion: user.tokenVersion || 0,
+      id: account._id,
+      role: account.role,
+      tokenVersion: account.tokenVersion || 0,
     });
     sendTokenCookie(res, token);
-    return res.redirect(`${clientOrigin}${returnTo}`);
+
+    let safeReturnTo = requestedReturnTo;
+    if (account.role === 'admin') {
+      safeReturnTo = '/admin';
+    } else if (safeReturnTo.startsWith('/admin')) {
+      safeReturnTo = '/dashboard';
+    }
+
+    return res.redirect(`${clientOrigin}${safeReturnTo}`);
   } catch (err) {
-    if (err.code === 'ADMIN_ACCOUNT_OAUTH_PROHIBITED') {
-      return res.redirect(`${clientOrigin}${errorRedirectTarget}?error=admin_oauth_prohibited`);
+    if (err.code === 'ADMIN_OAUTH_UNAUTHORIZED') {
+      return res.redirect(`${clientOrigin}${errorRedirectTarget}?error=admin_oauth_unauthorized`);
+    }
+    if (err.code === 'GOOGLE_ACCOUNT_MISMATCH') {
+      return res.redirect(`${clientOrigin}${errorRedirectTarget}?error=google_account_mismatch`);
     }
     if (err.code === 'GOOGLE_EMAIL_NOT_VERIFIED') {
       return res.redirect(`${clientOrigin}${errorRedirectTarget}?error=unverified_google_email`);
@@ -603,7 +777,12 @@ const googleLoginPost = async (req, res) => {
     return errorResponse(res, 'Google OAuth is not configured on the server.', 503);
   }
 
-  const { idToken, credential, code } = req.body;
+  const {
+    idToken,
+    credential,
+    code,
+    portal,
+  } = req.body;
   const tokenToVerify = idToken || credential;
 
   if (!tokenToVerify && !code) {
@@ -618,11 +797,13 @@ const googleLoginPost = async (req, res) => {
       payload = await GoogleAuthService.verifyGoogleIdToken(tokenToVerify);
     }
 
-    const user = await GoogleAuthService.processGoogleUser(payload);
+    const account = await GoogleAuthService.processGoogleUser(payload, {
+      portal: portal === 'admin' ? 'admin' : 'customer',
+    });
     const token = signToken({
-      id: user._id,
-      role: user.role,
-      tokenVersion: user.tokenVersion || 0,
+      id: account._id,
+      role: account.role,
+      tokenVersion: account.tokenVersion || 0,
     });
     sendTokenCookie(res, token);
 
@@ -630,11 +811,11 @@ const googleLoginPost = async (req, res) => {
       res,
       {
         user: {
-          id: user._id,
-          name: user.name,
-          email: user.email,
-          role: user.role,
-          isVerified: user.isVerified,
+          id: account._id,
+          name: account.name,
+          email: account.email,
+          role: account.role,
+          isVerified: account.role === 'admin' ? true : account.isVerified,
         },
       },
       200,
@@ -656,7 +837,7 @@ const getMe = async (req, res) => successResponse(res, {
     name: req.user.name,
     email: req.user.email,
     role: req.user.role,
-    isVerified: req.user.isVerified,
+    isVerified: req.user.role === 'admin' ? true : req.user.isVerified,
   },
 });
 

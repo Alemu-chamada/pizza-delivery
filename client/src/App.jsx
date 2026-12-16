@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { Routes, Route, useLocation } from 'react-router-dom';
+import { Routes, Route, Navigate, useLocation } from 'react-router-dom';
 import { AuthProvider, useAuth } from './context/AuthContext';
 import { Navbar } from './components/layout/Navbar';
 import { Footer } from './components/layout/Footer';
@@ -50,8 +50,9 @@ export { PizzaOptionCard } from './components/builder/PizzaOptionCard';
 export { OrderStatusProgress } from './components/orders/OrderStatusProgress';
 export { OrderCard } from './components/orders/OrderCard';
 
-function AdminAccess({ children }) {
-  const { isAdmin, loading } = useAuth();
+function RequireAuth({ children }) {
+  const { isAuthenticated, loading } = useAuth();
+  const location = useLocation();
 
   if (loading) {
     return (
@@ -59,6 +60,52 @@ function AdminAccess({ children }) {
         <Loader />
       </main>
     );
+  }
+
+  if (!isAuthenticated) {
+    return (
+      <Navigate
+        to="/login"
+        replace
+        state={{ returnTo: `${location.pathname}${location.search}` }}
+      />
+    );
+  }
+
+  return children;
+}
+
+function GuestOnly({ children }) {
+  const { isAuthenticated, isAdmin, loading } = useAuth();
+
+  if (loading) {
+    return (
+      <main className="grid min-h-[60vh] place-items-center bg-cream">
+        <Loader />
+      </main>
+    );
+  }
+
+  if (isAuthenticated) {
+    return <Navigate to={isAdmin ? "/admin" : "/dashboard"} replace />;
+  }
+
+  return children;
+}
+
+function AdminAccess({ children }) {
+  const { isAuthenticated, isAdmin, loading } = useAuth();
+
+  if (loading) {
+    return (
+      <main className="grid min-h-[60vh] place-items-center bg-cream">
+        <Loader />
+      </main>
+    );
+  }
+
+  if (!isAuthenticated) {
+    return <Navigate to="/admin/login" replace />;
   }
 
   if (!isAdmin) {
@@ -101,11 +148,46 @@ function AppRoutes() {
       <Navbar onLogout={handleLogout} />
       <Routes>
         <Route path="/" element={<Home />} />
-        <Route path="/dashboard" element={<Dashboard />} />
-        <Route path="/account" element={<Account />} />
-        <Route path="/register" element={<Register />} />
-        <Route path="/login" element={<Login />} />
-        <Route path="/admin/login" element={<AdminLogin />} />
+        <Route
+          path="/dashboard"
+          element={
+            <RequireAuth>
+              <Dashboard />
+            </RequireAuth>
+          }
+        />
+        <Route
+          path="/account"
+          element={
+            <RequireAuth>
+              <Account />
+            </RequireAuth>
+          }
+        />
+        <Route
+          path="/register"
+          element={
+            <GuestOnly>
+              <Register />
+            </GuestOnly>
+          }
+        />
+        <Route
+          path="/login"
+          element={
+            <GuestOnly>
+              <Login />
+            </GuestOnly>
+          }
+        />
+        <Route
+          path="/admin/login"
+          element={
+            <GuestOnly>
+              <AdminLogin />
+            </GuestOnly>
+          }
+        />
         <Route path="/verify-email" element={<VerifyEmail />} />
         <Route path="/forgot-password" element={<ForgotPassword />} />
         <Route path="/reset-password" element={<ResetPassword />} />
@@ -113,10 +195,38 @@ function AppRoutes() {
         <Route path="/forbidden" element={<AccessState type="forbidden" />} />
         <Route path="/session-expired" element={<AccessState type="expired" />} />
         <Route path="/build" element={<PizzaBuilder />} />
-        <Route path="/checkout" element={<Checkout />} />
-        <Route path="/payment" element={<Payment />} />
-        <Route path="/orders" element={<MyOrders />} />
-        <Route path="/orders/:id" element={<OrderTracking />} />
+        <Route
+          path="/checkout"
+          element={
+            <RequireAuth>
+              <Checkout />
+            </RequireAuth>
+          }
+        />
+        <Route
+          path="/payment"
+          element={
+            <RequireAuth>
+              <Payment />
+            </RequireAuth>
+          }
+        />
+        <Route
+          path="/orders"
+          element={
+            <RequireAuth>
+              <MyOrders />
+            </RequireAuth>
+          }
+        />
+        <Route
+          path="/orders/:id"
+          element={
+            <RequireAuth>
+              <OrderTracking />
+            </RequireAuth>
+          }
+        />
         <Route
           path="/admin"
           element={
@@ -138,38 +248,6 @@ function AppRoutes() {
           element={
             <AdminAccess>
               <AdminOrders />
-            </AdminAccess>
-          }
-        />
-        <Route
-          path="/admin/menu"
-          element={
-            <AdminAccess>
-              <AdminMenu />
-            </AdminAccess>
-          }
-        />
-        <Route
-          path="/admin/customers"
-          element={
-            <AdminAccess>
-              <AdminCustomers />
-            </AdminAccess>
-          }
-        />
-        <Route
-          path="/admin/payments"
-          element={
-            <AdminAccess>
-              <AdminPayments />
-            </AdminAccess>
-          }
-        />
-        <Route
-          path="/admin/settings"
-          element={
-            <AdminAccess>
-              <AdminSettings />
             </AdminAccess>
           }
         />
