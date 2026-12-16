@@ -69,8 +69,34 @@ const orderSchema = new mongoose.Schema({
   },
   orderStatus: {
     type: String,
-    enum: ['Order Received', 'In Kitchen', 'Sent to Delivery'],
-    default: 'Order Received',
+    enum: ['Awaiting Payment', 'Order Received', 'In Kitchen', 'Sent to Delivery'],
+    default: 'Awaiting Payment',
+  },
+  isConfirmed: {
+    type: Boolean,
+    default: false,
+    index: true,
+  },
+  confirmedAt: {
+    type: Date,
+    default: null,
+  },
+  inventoryDeducted: {
+    type: Boolean,
+    default: false,
+  },
+  inventoryDeductedAt: {
+    type: Date,
+    default: null,
+  },
+  latestAttemptId: {
+    type: mongoose.Schema.Types.ObjectId,
+    ref: 'PaymentAttempt',
+    default: null,
+  },
+  failureReason: {
+    type: String,
+    default: '',
   },
   paymentStatus: {
     type: String,

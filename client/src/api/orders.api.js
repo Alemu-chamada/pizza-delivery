@@ -21,6 +21,14 @@ export const createOrder = async ({
 
 export const createChapaOrder = createOrder;
 
+export const retryPayment = async ({ orderId, txRef } = {}) => {
+  const response = await api.post('/orders/retry-payment', {
+    orderId,
+    txRef,
+  });
+  return response.data;
+};
+
 export const verifyPayment = async ({ txRef, orderId } = {}) => {
   const response = await api.post('/orders/verify-payment', {
     txRef,
@@ -29,10 +37,12 @@ export const verifyPayment = async ({ txRef, orderId } = {}) => {
   return response.data;
 };
 
-export const getMyOrders = async ({ page = 1, limit = 50 } = {}) => {
-  const response = await api.get('/orders/my-orders', {
-    params: { page, limit },
-  });
+export const getMyOrders = async ({ page = 1, limit = 50, confirmedOnly = false } = {}) => {
+  const params = { page, limit };
+  if (confirmedOnly) {
+    params.confirmedOnly = 'true';
+  }
+  const response = await api.get('/orders/my-orders', { params });
   return response.data;
 };
 

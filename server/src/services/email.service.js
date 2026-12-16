@@ -26,7 +26,7 @@ class EmailService {
    * @returns {Promise<object>} Nodemailer send result
    */
   static async sendVerificationCodeEmail(to, code) {
-    const from = process.env.EMAIL_FROM || 'noreply@pizzaapp.dev';
+    const from = process.env.EMAIL_FROM || 'Manna Crust <noreply@mannacrust.com>';
 
     // Never log verification codes in production
     if (process.env.NODE_ENV === 'development') {
@@ -36,12 +36,12 @@ class EmailService {
     const mailOptions = {
       from,
       to,
-      subject: 'Your Verification Code — MannaCrust',
-      text: `Welcome to MannaCrust! Your 6-digit email verification code is: ${code}\nThis code will expire in 15 minutes. If you did not create an account, please ignore this email.`,
+      subject: 'Your Verification Code — Manna Crust',
+      text: `Welcome to Manna Crust! Your 6-digit email verification code is: ${code}\nThis code will expire in 15 minutes. If you did not create an account, please ignore this email.`,
       html: `
         <div style="font-family: 'Plus Jakarta Sans', Arial, sans-serif; max-width: 560px; margin: 0 auto; padding: 32px; background-color: #faf7f2; border-radius: 16px; border: 1px solid #e7e5e4;">
           <div style="text-align: center; margin-bottom: 24px;">
-            <h1 style="color: #c2410c; margin: 0; font-size: 26px; font-weight: 800;">MannaCrust</h1>
+            <h1 style="color: #c2410c; margin: 0; font-size: 26px; font-weight: 800;">Manna Crust</h1>
             <p style="color: #78716c; font-size: 13px; margin-top: 4px;">Artisan Pizza Delivery</p>
           </div>
           <div style="background-color: #ffffff; padding: 28px; border-radius: 12px; border: 1px solid #e7e5e4; text-align: center;">
@@ -54,11 +54,11 @@ class EmailService {
             </div>
             <p style="color: #78716c; font-size: 12px; line-height: 1.5; margin: 0;">
               This code will expire in <strong>15 minutes</strong>.<br />
-              If you didn't create an account with MannaCrust, you can safely ignore this email.
+              If you didn't create an account with Manna Crust, you can safely ignore this email.
             </p>
           </div>
           <p style="text-align: center; color: #a8a29e; font-size: 11px; margin-top: 24px;">
-            &copy; ${new Date().getFullYear()} MannaCrust Pizza Delivery. All rights reserved.
+            &copy; ${new Date().getFullYear()} Manna Crust Pizza Delivery. All rights reserved.
           </p>
         </div>
       `,
@@ -80,16 +80,16 @@ class EmailService {
     }
     const clientOrigin = process.env.CLIENT_ORIGIN || 'http://localhost:5173';
     const verificationUrl = `${clientOrigin}/verify-email?token=${rawToken}`;
-    const from = process.env.EMAIL_FROM || 'noreply@pizzaapp.dev';
+    const from = process.env.EMAIL_FROM || 'Manna Crust <noreply@mannacrust.com>';
 
     const mailOptions = {
       from,
       to,
-      subject: 'Verify Your Email — Pizza Delivery App',
-      text: `Welcome to Pizza Delivery App! Please verify your email by clicking the link: ${verificationUrl}\nThis link expires in 24 hours.`,
+      subject: 'Verify Your Email — Manna Crust',
+      text: `Welcome to Manna Crust! Please verify your email by clicking the link: ${verificationUrl}\nThis link expires in 24 hours.`,
       html: `
         <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto; padding: 20px;">
-          <h2 style="color: #E63946;">Welcome to Pizza Delivery App!</h2>
+          <h2 style="color: #E63946;">Welcome to Manna Crust!</h2>
           <p>Thank you for registering. Please click the button below to verify your email address:</p>
           <p style="margin: 30px 0;">
             <a href="${verificationUrl}" style="background-color: #E63946; color: white; padding: 12px 24px; text-decoration: none; border-radius: 4px; font-weight: bold;">Verify Email Address</a>
@@ -114,12 +114,12 @@ class EmailService {
   static async sendPasswordResetEmail(to, rawToken) {
     const clientOrigin = process.env.CLIENT_ORIGIN || 'http://localhost:5173';
     const resetUrl = `${clientOrigin}/reset-password?token=${rawToken}`;
-    const from = process.env.EMAIL_FROM || 'noreply@pizzaapp.dev';
+    const from = process.env.EMAIL_FROM || 'Manna Crust <noreply@mannacrust.com>';
 
     const mailOptions = {
       from,
       to,
-      subject: 'Password Reset Request — Pizza Delivery App',
+      subject: 'Password Reset Request — Manna Crust',
       text: `You requested a password reset. Please click the link to choose a new password: ${resetUrl}\nThis link expires in 1 hour.`,
       html: `
         <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto; padding: 20px;">

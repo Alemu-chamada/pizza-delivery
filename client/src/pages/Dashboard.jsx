@@ -5,6 +5,7 @@ import { Card, Badge, Button } from '../components/common/UI';
 import { ActiveOrder } from '../components/orders/ActiveOrder';
 import { BUILDER_IMAGE } from '../data/mockData';
 import { useAuth } from '../context/AuthContext';
+import { isPaidStatus } from '../utils/formatters';
 import * as ordersApi from '../api/orders.api';
 
 export function Dashboard() {
@@ -16,10 +17,11 @@ export function Dashboard() {
     let mounted = true;
     async function loadActiveOrder() {
       try {
-        const res = await ordersApi.getMyOrders();
-        const ordersList = res?.data?.orders || (Array.isArray(res?.data) ? res.data : []);
+        const res = await ordersApi.getMyOrders({ confirmedOnly: true });
+        const ordersList = (res?.data?.orders || (Array.isArray(res?.data) ? res.data : []))
+          .filter((o) => isPaidStatus(o.paymentStatus) || o.isConfirmed);
         if (mounted && res?.success && ordersList.length > 0) {
-          // Find most recent order that is active
+          // Find most recent confirmed order that is active
           const active = ordersList.find(
             (o) => o.orderStatus === 'Order Received' || o.orderStatus === 'In Kitchen'
           );
@@ -105,8 +107,10 @@ export function Dashboard() {
         <div className="mt-12 grid gap-5 lg:grid-cols-3">
           <Card className="group relative min-h-64 overflow-hidden p-7 text-white lg:col-span-2">
             <img
-              src="https://images.unsplash.com/photo-1649798964218-27a2f8abe4a1?crop=entropy&cs=tinysrgb&fit=crop&fm=jpg&q=85&w=1200"
-              alt="Vegetable pizza on a wooden board"
+              src="/images/promo-pizza.jpg"
+              alt="Freshly baked Manna Crust artisan vegetable pizza on a wooden board"
+              loading="lazy"
+              decoding="async"
               className="absolute inset-0 h-full w-full object-cover transition duration-700 group-hover:scale-105"
             />
             <span className="absolute inset-0 bg-gradient-to-r from-ink via-ink/70 to-transparent" />

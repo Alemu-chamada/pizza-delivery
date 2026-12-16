@@ -31,6 +31,11 @@ const adminSchema = new mongoose.Schema({
     type: Number,
     default: 0,
   },
+  notificationPreferences: {
+    lowStockAlerts: { type: Boolean, default: true },
+    newOrderAlerts: { type: Boolean, default: true },
+    failedPaymentAlerts: { type: Boolean, default: true },
+  },
   createdAt: {
     type: Date,
     default: Date.now,

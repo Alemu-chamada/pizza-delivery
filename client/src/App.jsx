@@ -25,6 +25,10 @@ import { OrderTracking } from './pages/OrderTracking';
 import { AdminOverview } from './pages/AdminOverview';
 import { AdminInventory } from './pages/AdminInventory';
 import { AdminOrders } from './pages/AdminOrders';
+import { AdminMenu } from './pages/AdminMenu';
+import { AdminCustomers } from './pages/AdminCustomers';
+import { AdminPayments } from './pages/AdminPayments';
+import { AdminSettings } from './pages/AdminSettings';
 import { NotFound } from './pages/NotFound';
 
 // Re-exports for component consumers and figma make kit compatibility
@@ -84,7 +88,7 @@ function AppRoutes() {
       login: "Login",
       register: "Register",
     };
-    document.title = `${labels[section] || "MannaCrust"} · MannaCrust`;
+    document.title = `${labels[section] || "Manna Crust"} · Manna Crust`;
   }, [location.pathname]);
 
   const handleLogout = async () => {
@@ -134,6 +138,70 @@ function AppRoutes() {
           element={
             <AdminAccess>
               <AdminOrders />
+            </AdminAccess>
+          }
+        />
+        <Route
+          path="/admin/menu"
+          element={
+            <AdminAccess>
+              <AdminMenu />
+            </AdminAccess>
+          }
+        />
+        <Route
+          path="/admin/customers"
+          element={
+            <AdminAccess>
+              <AdminCustomers />
+            </AdminAccess>
+          }
+        />
+        <Route
+          path="/admin/payments"
+          element={
+            <AdminAccess>
+              <AdminPayments />
+            </AdminAccess>
+          }
+        />
+        <Route
+          path="/admin/settings"
+          element={
+            <AdminAccess>
+              <AdminSettings />
+            </AdminAccess>
+          }
+        />
+        <Route
+          path="/admin/menu"
+          element={
+            <AdminAccess>
+              <AdminMenu />
+            </AdminAccess>
+          }
+        />
+        <Route
+          path="/admin/customers"
+          element={
+            <AdminAccess>
+              <AdminCustomers />
+            </AdminAccess>
+          }
+        />
+        <Route
+          path="/admin/payments"
+          element={
+            <AdminAccess>
+              <AdminPayments />
+            </AdminAccess>
+          }
+        />
+        <Route
+          path="/admin/settings"
+          element={
+            <AdminAccess>
+              <AdminSettings />
             </AdminAccess>
           }
         />

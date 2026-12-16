@@ -88,7 +88,7 @@ export function Login() {
   return (
     <AuthShell
       title="Welcome back"
-      subtitle="Your next custom creation is only a few clicks away."
+      subtitle="Sign in to Manna Crust — your next custom creation is only a few clicks away."
     >
       <div className="space-y-5">
         <Button

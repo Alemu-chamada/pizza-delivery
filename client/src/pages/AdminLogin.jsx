@@ -46,9 +46,9 @@ export function AdminLogin() {
 
   return (
     <AuthShell
-      title="Admin Portal"
+      title="Manna Crust Admin"
       subtitle="Sign in with your administrative credentials to manage kitchen operations."
-      badgeText="Administrative Access"
+      badgeText="Manna Crust · Admin Portal"
     >
       <form className="space-y-5" onSubmit={submit} noValidate>
         {serverError && <Alert type="error">{serverError}</Alert>}

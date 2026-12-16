@@ -5,6 +5,7 @@ import { Badge } from '../components/common/UI';
 import { OrderCard } from '../components/orders/OrderCard';
 import { OrderScreenState } from '../components/orders/OrderScreenState';
 import { useAuth } from '../context/AuthContext';
+import { formatPaymentStatus, isPaidStatus } from '../utils/formatters';
 import * as ordersApi from '../api/orders.api';
 
 export function MyOrders() {
@@ -20,8 +21,9 @@ export function MyOrders() {
     setLoading(true);
     setError(null);
     try {
-      const res = await ordersApi.getMyOrders();
-      const rawOrders = res?.data?.orders || (Array.isArray(res?.data) ? res.data : []);
+      const res = await ordersApi.getMyOrders({ confirmedOnly: true });
+      const rawOrders = (res?.data?.orders || (Array.isArray(res?.data) ? res.data : []))
+        .filter((o) => isPaidStatus(o.paymentStatus) || o.isConfirmed);
       if (res?.success && rawOrders) {
         const formatted = rawOrders.map((order) => {
           const items = order.items || {};

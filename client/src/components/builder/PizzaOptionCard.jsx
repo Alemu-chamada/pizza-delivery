@@ -17,7 +17,9 @@ export function PizzaOptionCard({ option, selected, onSelect, multiple = false }
       <div className="relative aspect-[16/10] overflow-hidden">
         <img
           src={option.image || '/images/options/default-pizza.svg'}
-          alt={option.name}
+          alt={`${option.name} pizza ingredient`}
+          loading="lazy"
+          decoding="async"
           onError={(e) => {
             e.currentTarget.onerror = null;
             e.currentTarget.src = '/images/options/default-pizza.svg';

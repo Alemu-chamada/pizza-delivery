@@ -10,7 +10,7 @@ let hasConnectedOnce = false;
  * @returns {string} Sanitized URI
  */
 const sanitizeMongoUri = (uri) => {
-  if (!uri) return 'mongodb://127.0.0.1:27017/pizza-delivery';
+  if (!uri) return 'mongodb://127.0.0.1:27017/manna-crust';
   return uri.replace(/\/\/[^:]+:[^@]+@/, '//***:***@');
 };
 
@@ -59,7 +59,7 @@ const connectDB = async (options = {}) => {
   const isTest = process.env.NODE_ENV === 'test';
   const mongoUri = process.env.MONGO_URI
     || process.env.MONGODB_URI
-    || 'mongodb://127.0.0.1:27017/pizza-delivery?replicaSet=rs0';
+    || 'mongodb://127.0.0.1:27017/manna-crust?replicaSet=rs0';
 
   // Fix: Windows DNS SRV lookup failure (querySrv ECONNREFUSED) when resolver is 127.0.0.1
   if (mongoUri.startsWith('mongodb+srv://')) {

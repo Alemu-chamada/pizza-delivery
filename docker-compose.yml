@@ -35,7 +35,7 @@ services:
     environment:
       NODE_ENV: production
       PORT: 5001
-      MONGO_URI: mongodb://mongo:27017/pizza-delivery?replicaSet=rs0
+      MONGO_URI: mongodb://mongo:27017/manna-crust?replicaSet=rs0
 
 volumes:
   mongo_data:
