@@ -1,7 +1,7 @@
-export const HERO_IMAGE = "https://images.unsplash.com/photo-1513104890138-7c749659a591?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&ixid=M3w3Nzg4Nzd8MHwxfHNlYXJjaHwxfHxwaXp6YXxlbnwxfHx8fDE3OTI3NTI0MjV8MA&ixlib=rb-4.1.0&q=85&w=1600";
+export const HERO_IMAGE = "/images/hero-pizza.jpg";
 
-export const BUILDER_IMAGE = "https://images.unsplash.com/photo-1594007654729-407eedc4be65?crop=entropy&cs=tinysrgb&fit=crop&fm=jpg&q=85&w=1200";
-export const VEGGIE_IMAGE = "https://images.unsplash.com/photo-1579150877125-53b49ce88315?crop=entropy&cs=tinysrgb&fit=crop&fm=jpg&q=85&w=900";
+export const BUILDER_IMAGE = "/images/promo-pizza.jpg";
+export const VEGGIE_IMAGE = "https://images.unsplash.com/photo-1579150877125-53b49ce88315?crop=entropy&cs=tinysrgb&fit=crop&fm=jpg&q=80&w=900";
 
 export const builderOptions = {
   base: [

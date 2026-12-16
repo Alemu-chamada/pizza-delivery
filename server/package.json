@@ -1,7 +1,7 @@
 {
-  "name": "pizza-delivery-server",
+  "name": "manna-crust-server",
   "version": "1.0.0",
-  "description": "Node.js + Express backend for Pizza Delivery Full-Stack Application",
+  "description": "Node.js + Express backend for Manna Crust Artisan Pizza Delivery",
   "main": "server.js",
   "scripts": {
     "start": "node server.js",

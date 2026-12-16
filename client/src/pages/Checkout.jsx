@@ -5,18 +5,30 @@ import { Badge, Button, Card, Input } from '../components/common/UI';
 import { PizzaDetails } from '../components/builder/PizzaDetails';
 import { useAuth } from '../context/AuthContext';
 
+const DRAFT_STORAGE_KEY = 'manna_crust_checkout_draft';
+
+function readCheckoutDraft() {
+  try {
+    const raw = sessionStorage.getItem(DRAFT_STORAGE_KEY);
+    return raw ? JSON.parse(raw) : null;
+  } catch {
+    return null;
+  }
+}
+
 export function Checkout() {
   const location = useLocation();
   const navigate = useNavigate();
   const { isAuthenticated } = useAuth();
   const isTestGateway = import.meta.env.VITE_PAYMENT_MODE === 'test';
+  const savedDraft = readCheckoutDraft();
 
-  const selections = location.state?.selections;
-  const options = location.state?.options || { base: [], sauce: [], cheese: [], vegetables: [] };
+  const selections = location.state?.selections || savedDraft?.selections;
+  const options = location.state?.options || savedDraft?.options || { base: [], sauce: [], cheese: [], vegetables: [] };
 
-  const [quantity, setQuantity] = useState(location.state?.quantity || 1);
+  const [quantity, setQuantity] = useState(location.state?.quantity || savedDraft?.quantity || 1);
   const [delivery, setDelivery] = useState(
-    location.state?.deliveryDetails || { address: '', phone: '', notes: '' },
+    location.state?.deliveryDetails || savedDraft?.deliveryDetails || { address: '', phone: '', notes: '' },
   );
   const [errors, setErrors] = useState({});
 
@@ -68,6 +80,20 @@ export function Checkout() {
       notes: delivery.notes.trim(),
     };
 
+    try {
+      sessionStorage.setItem(
+        DRAFT_STORAGE_KEY,
+        JSON.stringify({
+          selections,
+          options,
+          quantity,
+          deliveryDetails: cleanDelivery,
+        }),
+      );
+    } catch {
+      // ignore storage errors
+    }
+
     if (!isAuthenticated) {
       navigate('/login', {
         state: {
@@ -109,8 +135,10 @@ export function Checkout() {
           <Card className="overflow-hidden">
             <div className="relative h-52 sm:h-64">
               <img
-                src="https://images.unsplash.com/photo-1608424406467-ff8e17a1498e?crop=entropy&cs=tinysrgb&fit=crop&fm=jpg&q=85&w=1200"
-                alt="Your custom pizza"
+                src="/images/promo-pizza.jpg"
+                alt="Your custom Manna Crust pizza ready for checkout"
+                loading="lazy"
+                decoding="async"
                 className="h-full w-full object-cover"
               />
               <span className="absolute inset-0 bg-gradient-to-t from-black/50 to-transparent" />

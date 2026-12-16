@@ -1,6 +1,7 @@
 const cron = require('node-cron');
 const InventoryItem = require('../models/InventoryItem.model');
 const Order = require('../models/Order.model');
+const PaymentAttempt = require('../models/PaymentAttempt.model');
 const EmailService = require('../services/email.service');
 const { LOW_STOCK_ALERT_COOLDOWN_MS, PENDING_ORDER_EXPIRY_MINUTES } = require('../config/constants');
 
@@ -70,19 +71,37 @@ const checkLowStockAndAlert = async () => {
 const expireStalePendingOrders = async () => {
   try {
     const cutoff = new Date(Date.now() - PENDING_ORDER_EXPIRY_MINUTES * 60 * 1000);
-    const result = await Order.updateMany(
-      {
-        paymentStatus: 'pending',
-        createdAt: { $lt: cutoff },
-      },
-      {
-        $set: {
-          paymentStatus: 'failed',
-          updatedAt: new Date(),
+    const [orderRes] = await Promise.all([
+      Order.updateMany(
+        {
+          paymentStatus: 'pending',
+          createdAt: { $lt: cutoff },
         },
-      },
-    );
-    return { expiredCount: result.modifiedCount || 0 };
+        {
+          $set: {
+            paymentStatus: 'failed',
+            isConfirmed: false,
+            failureReason: 'Payment session expired',
+            updatedAt: new Date(),
+          },
+        },
+      ),
+      PaymentAttempt.updateMany(
+        {
+          status: 'pending',
+          createdAt: { $lt: cutoff },
+        },
+        {
+          $set: {
+            status: 'failed',
+            verificationState: 'failed',
+            failureReason: 'Payment session expired',
+            updatedAt: new Date(),
+          },
+        },
+      ),
+    ]);
+    return { expiredCount: orderRes.modifiedCount || 0 };
   } catch (error) {
     console.error('[PendingOrderExpiry] Error expiring stale orders:', error);
     return { expiredCount: 0, error: error.message };

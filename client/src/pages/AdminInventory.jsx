@@ -8,34 +8,54 @@ import * as adminApi from '../api/admin.api';
 function inventoryStatus(item) {
   const stock = Number(item.stock ?? item.currentStock ?? 0);
   const threshold = Number(item.threshold ?? item.lowStockThreshold ?? 0);
-  if (stock === 0) return { label: "Out of Stock", tone: "danger" };
-  if (stock < threshold) return { label: "Low Stock", tone: "warning" };
-  return { label: "Healthy", tone: "success" };
+  if (stock === 0) return { label: 'Out of Stock', tone: 'danger' };
+  if (stock < threshold) return { label: 'Low Stock', tone: 'warning' };
+  return { label: 'Healthy', tone: 'success' };
 }
 
 function StockUpdateModal({ item, onClose, onSave }) {
+  const [mode, setMode] = useState('set');
   const [quantity, setQuantity] = useState(String(item.stock));
+  const [addAmount, setAddAmount] = useState('25');
   const [threshold, setThreshold] = useState(String(item.threshold));
+  const [unit, setUnit] = useState(item.unit || 'units');
   const [loading, setLoading] = useState(false);
-  const [error, setError] = useState("");
+  const [error, setError] = useState('');
 
   const save = async () => {
-    const value = Number(quantity);
     const threshValue = Number(threshold);
-    if (quantity === "" || Number.isNaN(value) || value < 0) {
-      setError("Enter a stock quantity of zero or greater.");
+    if (threshold === '' || Number.isNaN(threshValue) || threshValue < 0) {
+      setError('Enter a low-stock threshold of zero or greater.');
       return;
     }
-    if (threshold === "" || Number.isNaN(threshValue) || threshValue < 0) {
-      setError("Enter a low-stock threshold of zero or greater.");
-      return;
+
+    const payload = {
+      lowStockThreshold: threshValue,
+      unit: unit.trim() || 'units',
+    };
+
+    if (mode === 'add') {
+      const addVal = Number(addAmount);
+      if (addAmount === '' || Number.isNaN(addVal) || addVal <= 0) {
+        setError('Enter a positive stock addition amount.');
+        return;
+      }
+      payload.addStock = addVal;
+    } else {
+      const value = Number(quantity);
+      if (quantity === '' || Number.isNaN(value) || value < 0) {
+        setError('Enter a stock quantity of zero or greater.');
+        return;
+      }
+      payload.currentStock = value;
     }
-    setError("");
+
+    setError('');
     setLoading(true);
     try {
-      await onSave(item.id, value, threshValue);
+      await onSave(item.id, payload);
     } catch (err) {
-      setError(err?.response?.data?.message || "Failed to update stock settings.");
+      setError(err?.response?.data?.message || 'Failed to update stock settings.');
     } finally {
       setLoading(false);
     }
@@ -60,22 +80,61 @@ function StockUpdateModal({ item, onClose, onSave }) {
             <X size={18} />
           </button>
         </div>
-        <div className="mt-6 space-y-4">
-          <Input
-            label={`New quantity (${item.unit})`}
-            type="number"
-            min="0"
-            value={quantity}
-            onChange={(event) => setQuantity(event.target.value)}
-          />
-          <Input
-            label="Low-stock alert threshold"
-            type="number"
-            min="0"
-            value={threshold}
-            onChange={(event) => setThreshold(event.target.value)}
-            error={error}
-          />
+
+        <div className="mt-5 inline-flex rounded-full border border-stone-200 bg-stone-50 p-1">
+          <button
+            type="button"
+            onClick={() => setMode('set')}
+            className={`rounded-full px-3.5 py-1.5 text-xs font-bold ${
+              mode === 'set' ? 'bg-ink text-white' : 'text-stone-600'
+            }`}
+          >
+            Set exact stock
+          </button>
+          <button
+            type="button"
+            onClick={() => setMode('add')}
+            className={`rounded-full px-3.5 py-1.5 text-xs font-bold ${
+              mode === 'add' ? 'bg-ink text-white' : 'text-stone-600'
+            }`}
+          >
+            + Record stock addition
+          </button>
+        </div>
+
+        <div className="mt-5 space-y-4">
+          {mode === 'set' ? (
+            <Input
+              label={`New quantity (${unit || item.unit})`}
+              type="number"
+              min="0"
+              value={quantity}
+              onChange={(event) => setQuantity(event.target.value)}
+            />
+          ) : (
+            <Input
+              label={`Add stock to current ${item.stock} (${unit || item.unit})`}
+              type="number"
+              min="1"
+              value={addAmount}
+              onChange={(event) => setAddAmount(event.target.value)}
+            />
+          )}
+          <div className="grid grid-cols-2 gap-3">
+            <Input
+              label="Low-stock threshold"
+              type="number"
+              min="0"
+              value={threshold}
+              onChange={(event) => setThreshold(event.target.value)}
+            />
+            <Input
+              label="Unit"
+              value={unit}
+              onChange={(event) => setUnit(event.target.value)}
+            />
+          </div>
+          {error && <p className="text-xs font-medium text-red-600">{error}</p>}
         </div>
         <div className="mt-7 flex justify-end gap-3">
           <Button variant="secondary" onClick={onClose} disabled={loading}>
@@ -98,6 +157,7 @@ function CreateOptionModal({ onClose, onCreated }) {
     basePrice: '40',
     currentStock: '50',
     lowStockThreshold: '20',
+    unit: 'units',
   });
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
@@ -105,7 +165,7 @@ function CreateOptionModal({ onClose, onCreated }) {
   const submit = async (e) => {
     e.preventDefault();
     if (!form.name.trim()) {
-      setError('Option name is required.');
+      setError('Ingredient name is required.');
       return;
     }
     setLoading(true);
@@ -118,9 +178,10 @@ function CreateOptionModal({ onClose, onCreated }) {
         basePrice: Number(form.basePrice),
         currentStock: Number(form.currentStock),
         lowStockThreshold: Number(form.lowStockThreshold),
+        unit: form.unit.trim() || 'units',
       });
     } catch (err) {
-      setError(err?.response?.data?.message || 'Failed to create option.');
+      setError(err?.response?.data?.message || 'Failed to add inventory item.');
     } finally {
       setLoading(false);
     }
@@ -131,8 +192,8 @@ function CreateOptionModal({ onClose, onCreated }) {
       <Card className="w-full max-w-md p-6 sm:p-8">
         <div className="flex items-start justify-between">
           <div>
-            <Badge>New menu ingredient</Badge>
-            <h2 className="mt-3 font-display text-2xl font-bold">Add pizza option</h2>
+            <Badge>New ingredient & inventory</Badge>
+            <h2 className="mt-3 font-display text-2xl font-bold">Add inventory item</h2>
           </div>
           <button
             onClick={onClose}
@@ -157,25 +218,32 @@ function CreateOptionModal({ onClose, onCreated }) {
             </select>
           </label>
           <Input
-            label="Name"
-            placeholder="Truffle Mushrooms"
+            label="Ingredient name"
+            placeholder="Roasted Garlic"
             value={form.name}
             onChange={(e) => setForm({ ...form, name: e.target.value })}
           />
           <Input
             label="Description"
-            placeholder="Roasted wild mushrooms with herbs"
+            placeholder="Slow-roasted sweet garlic cloves"
             value={form.description}
             onChange={(e) => setForm({ ...form, description: e.target.value })}
           />
-          <div className="grid grid-cols-3 gap-3">
+          <div className="grid grid-cols-2 gap-3">
             <Input
-              label="Price (ETB)"
+              label="Menu Price (ETB)"
               type="number"
               min="0"
               value={form.basePrice}
               onChange={(e) => setForm({ ...form, basePrice: e.target.value })}
             />
+            <Input
+              label="Unit"
+              value={form.unit}
+              onChange={(e) => setForm({ ...form, unit: e.target.value })}
+            />
+          </div>
+          <div className="grid grid-cols-2 gap-3">
             <Input
               label="Initial stock"
               type="number"
@@ -184,7 +252,7 @@ function CreateOptionModal({ onClose, onCreated }) {
               onChange={(e) => setForm({ ...form, currentStock: e.target.value })}
             />
             <Input
-              label="Threshold"
+              label="Low-stock threshold"
               type="number"
               min="0"
               value={form.lowStockThreshold}
@@ -197,7 +265,7 @@ function CreateOptionModal({ onClose, onCreated }) {
               Cancel
             </Button>
             <Button type="submit" loading={loading}>
-              Create option
+              Add item
             </Button>
           </div>
         </form>
@@ -208,51 +276,45 @@ function CreateOptionModal({ onClose, onCreated }) {
 
 export function AdminInventory() {
   const [params, setParams] = useSearchParams();
-  const view = params.get("view");
+  const view = params.get('view');
 
-  const [tab, setTab] = useState("stock");
   const [items, setItems] = useState([]);
-  const [menuOptions, setMenuOptions] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
 
   const [editing, setEditing] = useState(null);
   const [creatingOption, setCreatingOption] = useState(false);
-  const [toast, setToast] = useState("");
-  const [search, setSearch] = useState("");
-  const [category, setCategory] = useState("All");
+  const [toast, setToast] = useState('');
+  const [search, setSearch] = useState('');
+  const [category, setCategory] = useState('All');
+  const [onlyLowStock, setOnlyLowStock] = useState(false);
 
   const fetchInventory = async () => {
     setLoading(true);
     setError(null);
     try {
-      const [invRes, optRes] = await Promise.all([
-        adminApi.getInventory(),
-        adminApi.getAdminOptions().catch(() => ({ success: false, data: { options: [] } })),
-      ]);
+      const invRes = await adminApi.getInventory();
       const rawList = invRes?.data?.items || invRes?.data?.inventory || (Array.isArray(invRes?.data) ? invRes.data : []);
       if (invRes?.success && rawList) {
         const formatted = rawList.map((item) => {
-          const rawCat = (item.category || "General").toLowerCase();
+          const rawCat = (item.category || 'General').toLowerCase();
           const capCat = rawCat.charAt(0).toUpperCase() + rawCat.slice(1);
           return {
             id: item._id,
             ingredient: item.name,
+            linkedOptionName: item.linkedPizzaOption?.name || item.name,
             category: capCat,
             stock: item.currentStock,
             threshold: item.lowStockThreshold,
-            unit: item.unit || "units",
+            unit: item.unit || 'units',
           };
         });
         setItems(formatted);
       } else {
-        setError("Failed to load inventory items.");
-      }
-      if (optRes?.success && optRes?.data?.options) {
-        setMenuOptions(optRes.data.options);
+        setError('Failed to load inventory items.');
       }
     } catch (err) {
-      setError(err?.response?.data?.message || "Error fetching inventory");
+      setError(err?.response?.data?.message || 'Error fetching inventory');
     } finally {
       setLoading(false);
     }
@@ -263,11 +325,11 @@ export function AdminInventory() {
     fetchInventory();
   }, [view]);
 
-  if (view === "loading" || (loading && !view)) {
+  if (view === 'loading' || (loading && !view)) {
     return (
       <AdminLayout
         title="Inventory"
-        subtitle="Manage ingredient availability using item-specific stock thresholds."
+        subtitle="Manage ingredient stock, thresholds, and low-stock alerts."
       >
         <div className="grid min-h-[45vh] place-items-center text-center">
           <div>
@@ -280,18 +342,18 @@ export function AdminInventory() {
     );
   }
 
-  if (view === "error" || error) {
+  if (view === 'error' || error) {
     return (
       <AdminLayout
         title="Inventory"
-        subtitle="Manage ingredient availability using item-specific stock thresholds."
+        subtitle="Manage ingredient stock, thresholds, and low-stock alerts."
       >
         <div className="grid min-h-[45vh] place-items-center text-center">
           <Card className="max-w-md p-8">
             <AlertCircle className="mx-auto text-red-600" size={44} />
             <h2 className="mt-5 font-display text-2xl font-bold">Couldn’t load inventory</h2>
             <p className="mt-2 text-sm leading-6 text-stone-500">
-              {error || "The request was interrupted. Try loading this view again."}
+              {error || 'The request was interrupted. Try loading this view again.'}
             </p>
             <Button className="mt-6" onClick={() => (view ? setParams({}) : fetchInventory())}>
               Retry
@@ -302,28 +364,24 @@ export function AdminInventory() {
     );
   }
 
-  const handleSaveStock = async (itemId, newStock, newThreshold) => {
-    const res = await adminApi.updateInventoryItem(itemId, newStock, newThreshold);
-    if (res?.success) {
+  const handleSaveStock = async (itemId, payload) => {
+    const res = await adminApi.updateInventoryItem(itemId, payload);
+    if (res?.success && res?.data?.item) {
+      const updated = res.data.item;
       setItems((prev) =>
-        prev.map((it) => (it.id === itemId ? { ...it, stock: newStock, threshold: newThreshold } : it))
+        prev.map((it) => (
+          it.id === itemId
+            ? {
+              ...it,
+              stock: updated.currentStock,
+              threshold: updated.lowStockThreshold,
+              unit: updated.unit || it.unit,
+            }
+            : it
+        ))
       );
       setEditing(null);
-      setToast("Stock level updated successfully.");
-    }
-  };
-
-  const handleToggleAvailability = async (opt) => {
-    try {
-      const res = await adminApi.updateAdminOption(opt._id, { isAvailable: !opt.isAvailable });
-      if (res?.success) {
-        setMenuOptions((prev) =>
-          prev.map((o) => (o._id === opt._id ? { ...o, isAvailable: !opt.isAvailable } : o)),
-        );
-        setToast(`${opt.name} marked as ${!opt.isAvailable ? 'available' : 'unavailable'}.`);
-      }
-    } catch (err) {
-      setToast(err?.response?.data?.message || 'Failed to update menu option.');
+      setToast('Stock level updated successfully.');
     }
   };
 
@@ -331,55 +389,50 @@ export function AdminInventory() {
     const res = await adminApi.createAdminOption(payload);
     if (res?.success) {
       setCreatingOption(false);
-      setToast(`Added ${payload.name} to menu and inventory.`);
+      setToast(`Added ${payload.name} to inventory and menu.`);
       fetchInventory();
     }
   };
 
-  const filteredItems = items.filter(
-    (item) =>
-      (category === "All" || item.category.toLowerCase() === category.toLowerCase()) &&
-      item.ingredient.toLowerCase().includes(search.toLowerCase())
-  );
+  const lowStockCount = items.filter((it) => Number(it.stock) < Number(it.threshold)).length;
 
-  const filteredOptions = menuOptions.filter(
-    (opt) =>
-      (category === "All" || opt.category.toLowerCase() === category.toLowerCase()) &&
-      opt.name.toLowerCase().includes(search.toLowerCase()),
-  );
+  const filteredItems = items.filter((item) => {
+    const matchesCategory = category === 'All' || item.category.toLowerCase() === category.toLowerCase();
+    const matchesSearch = item.ingredient.toLowerCase().includes(search.toLowerCase());
+    const matchesLow = !onlyLowStock || Number(item.stock) < Number(item.threshold);
+    return matchesCategory && matchesSearch && matchesLow;
+  });
 
   return (
     <AdminLayout
-      title="Inventory & Menu"
-      subtitle="Manage ingredient availability, alert thresholds, and pizza builder menu options."
+      title="Inventory"
+      subtitle="Track current stock, record restocks, and manage low-stock alert thresholds."
     >
-      <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
-        <div className="inline-flex rounded-full border border-stone-200 bg-white p-1">
+      <div className="mb-5 flex flex-wrap items-end justify-between gap-3">
+        <div className="flex flex-wrap gap-2">
           <button
             type="button"
-            onClick={() => setTab("stock")}
+            onClick={() => setOnlyLowStock(false)}
             className={`rounded-full px-4 py-2 text-xs font-bold transition ${
-              tab === "stock" ? "bg-ink text-white" : "text-stone-600 hover:text-ink"
+              !onlyLowStock ? 'bg-ink text-white' : 'border border-stone-200 bg-white text-stone-600'
             }`}
           >
-            Inventory Stock
+            All items ({items.length})
           </button>
           <button
             type="button"
-            onClick={() => setTab("options")}
+            onClick={() => setOnlyLowStock(true)}
             className={`rounded-full px-4 py-2 text-xs font-bold transition ${
-              tab === "options" ? "bg-ink text-white" : "text-stone-600 hover:text-ink"
+              onlyLowStock ? 'bg-amber-600 text-white' : 'border border-stone-200 bg-white text-stone-600'
             }`}
           >
-            Menu Options ({menuOptions.length})
+            Low-stock only ({lowStockCount})
           </button>
         </div>
 
-        {tab === "options" && (
-          <Button onClick={() => setCreatingOption(true)}>
-            <Plus size={16} /> Add ingredient
-          </Button>
-        )}
+        <Button onClick={() => setCreatingOption(true)}>
+          <Plus size={16} /> Add inventory item
+        </Button>
       </div>
 
       <div className="mb-5 grid gap-3 sm:grid-cols-[1fr_12rem]">
@@ -406,128 +459,84 @@ export function AdminInventory() {
         </label>
       </div>
 
-      {tab === "stock" ? (
-        <Card className="overflow-hidden">
-          <div className="hidden overflow-x-auto md:block">
-            <table className="w-full text-left text-sm">
-              <thead className="bg-stone-50 text-xs uppercase tracking-wider text-stone-500">
-                <tr>
-                  {["Ingredient", "Category", "Current Stock", "Threshold", "Unit", "Status", ""].map(
-                    (label) => (
-                      <th key={label} className="px-5 py-4 font-bold">
-                        {label}
-                      </th>
-                    )
-                  )}
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-stone-100">
-                {filteredItems.map((item) => {
-                  const status = inventoryStatus(item);
-                  return (
-                    <tr key={item.id} className="hover:bg-stone-50/70">
-                      <td className="px-5 py-4 font-bold">{item.ingredient}</td>
-                      <td className="px-5 py-4">{item.category}</td>
-                      <td className="px-5 py-4 font-bold">{item.stock}</td>
-                      <td className="px-5 py-4 text-stone-500">{item.threshold}</td>
-                      <td className="px-5 py-4 text-stone-500">{item.unit}</td>
-                      <td className="px-5 py-4">
-                        <StatusBadge tone={status.tone}>{status.label}</StatusBadge>
-                      </td>
-                      <td className="px-5 py-4 text-right">
-                        <Button variant="secondary" onClick={() => setEditing(item)}>
-                          <Pencil size={14} /> Update
-                        </Button>
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-          </div>
-
-          <div className="divide-y divide-stone-100 md:hidden">
-            {filteredItems.map((item) => {
-              const status = inventoryStatus(item);
-              return (
-                <div key={item.id} className="p-5">
-                  <div className="flex items-start justify-between gap-3">
-                    <div>
-                      <b>{item.ingredient}</b>
-                      <p className="mt-1 text-xs text-stone-500">{item.category}</p>
-                    </div>
-                    <StatusBadge tone={status.tone}>{status.label}</StatusBadge>
-                  </div>
-                  <div className="mt-4 grid grid-cols-3 gap-3 rounded-xl bg-stone-50 p-3 text-xs">
-                    <div>
-                      <span className="text-stone-400">Stock</span>
-                      <b className="mt-1 block">{item.stock}</b>
-                    </div>
-                    <div>
-                      <span className="text-stone-400">Threshold</span>
-                      <b className="mt-1 block">{item.threshold}</b>
-                    </div>
-                    <div>
-                      <span className="text-stone-400">Unit</span>
-                      <b className="mt-1 block">{item.unit}</b>
-                    </div>
-                  </div>
-                  <Button
-                    variant="secondary"
-                    className="mt-4 w-full"
-                    onClick={() => setEditing(item)}
-                  >
-                    <Pencil size={14} /> Update stock
-                  </Button>
-                </div>
-              );
-            })}
-          </div>
-        </Card>
-      ) : (
-        <Card className="overflow-hidden">
-          <div className="overflow-x-auto">
-            <table className="w-full text-left text-sm">
-              <thead className="bg-stone-50 text-xs uppercase tracking-wider text-stone-500">
-                <tr>
-                  <th className="px-5 py-4 font-bold">Option</th>
-                  <th className="px-5 py-4 font-bold">Category</th>
-                  <th className="px-5 py-4 font-bold">Price</th>
-                  <th className="px-5 py-4 font-bold">Stock</th>
-                  <th className="px-5 py-4 font-bold">Status</th>
-                  <th className="px-5 py-4 font-bold text-right">Action</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-stone-100">
-                {filteredOptions.map((opt) => (
-                  <tr key={opt._id} className="hover:bg-stone-50/70">
+      <Card className="overflow-hidden">
+        <div className="hidden overflow-x-auto md:block">
+          <table className="w-full text-left text-sm">
+            <thead className="bg-stone-50 text-xs uppercase tracking-wider text-stone-500">
+              <tr>
+                {['Ingredient', 'Linked Option', 'Category', 'Current Stock', 'Threshold', 'Unit', 'Status', ''].map(
+                  (label) => (
+                    <th key={label} className="px-5 py-4 font-bold">
+                      {label}
+                    </th>
+                  )
+                )}
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-stone-100">
+              {filteredItems.map((item) => {
+                const status = inventoryStatus(item);
+                return (
+                  <tr key={item.id} className="hover:bg-stone-50/70">
+                    <td className="px-5 py-4 font-bold">{item.ingredient}</td>
+                    <td className="px-5 py-4 text-stone-500">{item.linkedOptionName}</td>
+                    <td className="px-5 py-4">{item.category}</td>
+                    <td className="px-5 py-4 font-bold">{item.stock}</td>
+                    <td className="px-5 py-4 text-stone-500">{item.threshold}</td>
+                    <td className="px-5 py-4 text-stone-500">{item.unit}</td>
                     <td className="px-5 py-4">
-                      <b>{opt.name}</b>
-                      <p className="text-xs text-stone-500">{opt.description}</p>
-                    </td>
-                    <td className="px-5 py-4 capitalize">{opt.category}</td>
-                    <td className="px-5 py-4 font-bold">{Number(opt.basePrice).toFixed(2)} ETB</td>
-                    <td className="px-5 py-4">{opt.currentStock}</td>
-                    <td className="px-5 py-4">
-                      <StatusBadge tone={opt.isAvailable ? 'success' : 'neutral'}>
-                        {opt.isAvailable ? 'Available' : 'Hidden'}
-                      </StatusBadge>
+                      <StatusBadge tone={status.tone}>{status.label}</StatusBadge>
                     </td>
                     <td className="px-5 py-4 text-right">
-                      <Button
-                        variant="secondary"
-                        onClick={() => handleToggleAvailability(opt)}
-                      >
-                        {opt.isAvailable ? 'Disable' : 'Enable'}
+                      <Button variant="secondary" onClick={() => setEditing(item)}>
+                        <Pencil size={14} /> Update
                       </Button>
                     </td>
                   </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        </Card>
-      )}
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
+
+        <div className="divide-y divide-stone-100 md:hidden">
+          {filteredItems.map((item) => {
+            const status = inventoryStatus(item);
+            return (
+              <div key={item.id} className="p-5">
+                <div className="flex items-start justify-between gap-3">
+                  <div>
+                    <b>{item.ingredient}</b>
+                    <p className="mt-1 text-xs text-stone-500">{item.category}</p>
+                  </div>
+                  <StatusBadge tone={status.tone}>{status.label}</StatusBadge>
+                </div>
+                <div className="mt-4 grid grid-cols-3 gap-3 rounded-xl bg-stone-50 p-3 text-xs">
+                  <div>
+                    <span className="text-stone-400">Stock</span>
+                    <b className="mt-1 block">{item.stock}</b>
+                  </div>
+                  <div>
+                    <span className="text-stone-400">Threshold</span>
+                    <b className="mt-1 block">{item.threshold}</b>
+                  </div>
+                  <div>
+                    <span className="text-stone-400">Unit</span>
+                    <b className="mt-1 block">{item.unit}</b>
+                  </div>
+                </div>
+                <Button
+                  variant="secondary"
+                  className="mt-4 w-full"
+                  onClick={() => setEditing(item)}
+                >
+                  <Pencil size={14} /> Update stock
+                </Button>
+              </div>
+            );
+          })}
+        </div>
+      </Card>
 
       {editing && (
         <StockUpdateModal
@@ -542,7 +551,7 @@ export function AdminInventory() {
           onCreated={handleCreateOption}
         />
       )}
-      <Toast message={toast} onClose={() => setToast("")} />
+      <Toast message={toast} onClose={() => setToast('')} />
     </AdminLayout>
   );
 }

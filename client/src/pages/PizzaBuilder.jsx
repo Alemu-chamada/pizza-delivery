@@ -8,6 +8,38 @@ import { BuilderStatus } from '../components/builder/BuilderStatus';
 import { useAuth } from '../context/AuthContext';
 import * as pizzaApi from '../api/pizza.api';
 
+const OPTION_IMAGE_FALLBACKS = {
+  'thin crust': '/images/options/thin-crust.jpg',
+  'hand tossed': '/images/options/hand-tossed.jpg',
+  'cheese burst': '/images/options/cheese-burst.jpg',
+  'pan pizza': '/images/options/pan-pizza.jpg',
+  'wheat thin crust': '/images/options/wheat-crust.jpg',
+  'classic tomato herb': '/images/options/classic-tomato.jpg',
+  'spicy red marinara': '/images/options/spicy-marinara.jpg',
+  'creamy garlic parmesan': '/images/options/creamy-garlic.jpg',
+  'smoky bbq sauce': '/images/options/smoky-bbq.jpg',
+  'basil pesto': '/images/options/basil-pesto.jpg',
+  mozzarella: '/images/options/mozzarella.jpg',
+  cheddar: '/images/options/cheddar.jpg',
+  parmesan: '/images/options/parmesan.jpg',
+  ricotta: '/images/options/ricotta.jpg',
+  'crisp bell peppers': '/images/options/bell-peppers.jpg',
+  'sliced mushrooms': '/images/options/mushrooms.jpg',
+  'red onions': '/images/options/red-onions.jpg',
+  'black olives': '/images/options/black-olives.jpg',
+  'golden sweet corn': '/images/options/sweet-corn.jpg',
+  jalapenos: '/images/options/jalapenos.jpg',
+  'fresh tomatoes': '/images/options/fresh-tomatoes.jpg',
+};
+
+function resolveOptionImage(option) {
+  const url = (option.imageUrl || '').trim();
+  if (url && !url.endsWith('/.svg') && !url.endsWith('.svg')) {
+    return url;
+  }
+  return OPTION_IMAGE_FALLBACKS[(option.name || '').toLowerCase()] || '/images/options/default-pizza.svg';
+}
+
 export function PizzaBuilder() {
   const [params, setParams] = useSearchParams();
   const mode = params.get("view");
@@ -53,7 +85,7 @@ export function PizzaBuilder() {
               name: item.name,
               description: item.description,
               price: item.basePrice,
-              image: item.imageUrl,
+              image: resolveOptionImage(item),
               available: item.isAvailable,
             });
           }
@@ -283,8 +315,10 @@ export function PizzaBuilder() {
           ) : (
             <Card className="overflow-hidden">
               <img
-                src="https://images.unsplash.com/photo-1608424406467-ff8e17a1498e?crop=entropy&cs=tinysrgb&fit=crop&fm=jpg&q=85&w=1200"
-                alt="Finished vegetable pizza"
+                src="/images/promo-pizza.jpg"
+                alt="Your freshly customized Manna Crust artisan pizza"
+                loading="lazy"
+                decoding="async"
                 className="h-64 w-full object-cover sm:h-80"
               />
               <div className="p-6 sm:p-8">

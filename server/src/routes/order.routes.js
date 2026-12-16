@@ -3,6 +3,7 @@ const requireAuth = require('../middleware/auth.middleware');
 const asyncHandler = require('../utils/asyncHandler');
 const {
   createOrder,
+  retryPayment,
   verifyPayment,
   verifyPaymentByParam,
   handleChapaWebhook,
@@ -14,7 +15,7 @@ const router = express.Router();
 
 /**
  * Order Routes
- * Customer-authenticated endpoints for ordering, payment verification, and tracking.
+ * Customer-authenticated endpoints for ordering, payment retry, verification, and tracking.
  * Public webhook endpoint for Chapa payment events.
  */
 
@@ -22,6 +23,9 @@ const router = express.Router();
 router.post('/', requireAuth, asyncHandler(createOrder));
 router.post('/create-order', requireAuth, asyncHandler(createOrder));
 router.post('/create-chapa-order', requireAuth, asyncHandler(createOrder));
+
+// POST /api/orders/retry-payment (Create fresh txRef & Chapa session for unconfirmed order)
+router.post('/retry-payment', requireAuth, asyncHandler(retryPayment));
 
 // POST /api/orders/verify-payment & GET /api/orders/verify/:txRef
 router.post('/verify-payment', requireAuth, asyncHandler(verifyPayment));

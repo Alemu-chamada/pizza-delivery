@@ -76,8 +76,8 @@ export function Register() {
 
   return (
     <AuthShell
-      title="Create your account"
-      subtitle="Save your favorites and track every order in one place."
+      title="Join Manna Crust"
+      subtitle="Create your account to save favorites and track every pizza in real time."
     >
       <div className="space-y-5">
         <Button

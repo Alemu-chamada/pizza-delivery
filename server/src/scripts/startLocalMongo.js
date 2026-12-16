@@ -12,7 +12,7 @@ const { MongoMemoryReplSet } = require('mongodb-memory-server');
       replSet: { name: 'rs0', count: 1, storageEngine: 'wiredTiger' },
       instanceOpts: [{ port: 27017 }],
     });
-    console.log(`Local MongoDB running at port 27017: ${replSet.getUri()}pizza-delivery`);
+    console.log(`Local MongoDB running at port 27017: ${replSet.getUri()}manna-crust`);
 
     // Keep process alive
     setInterval(() => {}, 1000 * 60 * 60);

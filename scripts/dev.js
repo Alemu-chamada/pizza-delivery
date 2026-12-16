@@ -51,7 +51,7 @@ function getMongoTarget() {
       }
     }
   }
-  return uri || 'mongodb://127.0.0.1:27017/pizza-delivery';
+  return uri || 'mongodb://127.0.0.1:27017/manna-crust';
 }
 
 /**
@@ -146,7 +146,7 @@ function runProcess(name, color, cmd, args, cwd, extraEnv = {}) {
 }
 
 function cleanup() {
-  console.log('\n\x1b[33mShutting down all Pizza Delivery services...\x1b[0m');
+  console.log('\n\x1b[33mShutting down all Manna Crust services...\x1b[0m');
   for (const child of children) {
     try {
       if (isWindows) {
@@ -219,7 +219,7 @@ async function ensureLocalMongo() {
 }
 
 async function start() {
-  console.log('\x1b[1m\x1b[35m=== Starting MannaCrust Pizza Delivery (Full-Stack) ===\x1b[0m\n');
+  console.log('\x1b[1m\x1b[35m=== Starting Manna Crust Pizza Delivery (Full-Stack) ===\x1b[0m\n');
 
   // 1. Check if configured database is remote (Atlas) or local
   const mongoTarget = getMongoTarget();
@@ -237,7 +237,7 @@ async function start() {
     } else {
       log('MONGO', '\x1b[33m', `Remote MongoDB Atlas unreachable (${probe.error || 'timeout'}). Falling back to local MongoDB replica set (rs0) for development...`);
       await ensureLocalMongo();
-      serverEnvOverrides.MONGO_URI = 'mongodb://127.0.0.1:27017/pizza-delivery?replicaSet=rs0';
+      serverEnvOverrides.MONGO_URI = 'mongodb://127.0.0.1:27017/manna-crust?replicaSet=rs0';
     }
   } else {
     await ensureLocalMongo();

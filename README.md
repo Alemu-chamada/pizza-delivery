@@ -1,4 +1,4 @@
-# 🍕 MannaCrust — Full-Stack Artisan Pizza Delivery Platform
+# 🍕 Manna Crust — Full-Stack Artisan Pizza Delivery Platform
 
 <p align="center">
   <img src="https://img.shields.io/badge/Frontend-React%2018%20%7C%20Vite%208%20%7C%20Tailwind%20CSS-61DAFB?style=for-the-badge&logo=react&logoColor=black" alt="React 18 and Vite 8" />
@@ -15,7 +15,7 @@
   <img src="https://img.shields.io/badge/CI-GitHub%20Actions-2088FF?style=flat-square&logo=githubactions&logoColor=white" alt="GitHub Actions CI" />
 </p>
 
-**MannaCrust** is a decoupled full-stack pizza customization, ordering, and kitchen operations platform built with **React 18**, **Vite 8**, **Express 4**, and **MongoDB**. It features server-authoritative pricing in **Ethiopian Birr (ETB)**, **Chapa** payment verification with HMAC webhooks, **Google OAuth 2.0**, real-time order tracking, atomic inventory management, and automated low-stock alerting.
+**Manna Crust** is a decoupled full-stack pizza customization, ordering, and kitchen operations platform built with **React 18**, **Vite 8**, **Express 4**, and **MongoDB**. It features server-authoritative pricing in **Ethiopian Birr (ETB)**, **Chapa** payment verification with HMAC webhooks, **Google OAuth 2.0**, real-time order tracking, atomic inventory management, and automated low-stock alerting.
 
 ---
 
@@ -180,7 +180,8 @@ sequenceDiagram
 │   │   ├── pages/                  # Home, Dashboard, PizzaBuilder, Checkout, Payment, MyOrders,
 │   │   │                           # OrderTracking, Account, Login, Register, VerifyEmail,
 │   │   │                           # ForgotPassword, ResetPassword, AccessState, NotFound,
-│   │   │                           # AdminLogin, AdminOverview, AdminInventory, AdminOrders
+│   │   │                           # AdminLogin, AdminOverview, AdminInventory, AdminOrders,
+│   │   │                           # AdminMenu, AdminCustomers, AdminPayments, AdminSettings
 │   │   ├── utils/                  # formatters.js
 │   │   ├── App.jsx
 │   │   └── main.jsx
@@ -204,7 +205,7 @@ sequenceDiagram
     │   ├── services/               # email, googleAuth, inventory, payment
     │   ├── utils/                  # apiResponse, asyncHandler, generateToken, jwt
     │   └── app.js
-    ├── tests/                      # 8 Jest suites (139 integration & unit tests)
+    ├── tests/                      # 10 Jest suites (payment lifecycle, admin, auth, tracking, cron)
     ├── .env.example
     ├── package.json
     └── server.js
@@ -219,8 +220,8 @@ sequenceDiagram
 | **`/health`** | `GET /health` | Public readiness probe (DB connectivity & uptime) |
 | **`/api/auth`** | `POST /register`, `POST /verify-code`, `POST /resend-code`, `GET/POST /verify-email`, `POST /login`, `POST /admin-login`, `POST /logout`, `POST /admin-logout`, `POST /forgot-password`, `POST /reset-password`, `GET /me`, `GET /google`, `GET /google/callback`, `POST /google` | Public / `requireAuth` |
 | **`/api/pizza-options`** | `GET /`, `GET /:category` | Public |
-| **`/api/orders`** | `POST /` (`/create-order`, `/create-chapa-order`), `POST /verify-payment`, `GET /verify/:txRef`, `POST /chapa/webhook` (`/webhook`), `GET /my-orders`, `GET /:orderId/status` | `requireAuth` (Webhook via HMAC) |
-| **`/api/admin`** | `GET /inventory`, `PATCH /inventory/:itemId`, `GET /orders`, `PATCH /orders/:orderId/status`, `GET /options`, `POST /options`, `PATCH /options/:optionId`, `DELETE /options/:optionId` | `requireAuth` + `requireAdmin` |
+| **`/api/orders`** | `POST /` (`/create-order`, `/create-chapa-order`), `POST /retry-payment`, `POST /verify-payment`, `GET /verify/:txRef`, `POST /chapa/webhook` (`/webhook`), `GET /my-orders`, `GET /:orderId/status` | `requireAuth` (Webhook via HMAC) |
+| **`/api/admin`** | `GET /dashboard`, `GET /inventory`, `PATCH /inventory/:itemId`, `GET /orders`, `PATCH /orders/:orderId/status`, `GET /options`, `POST /options`, `PATCH /options/:optionId`, `DELETE /options/:optionId`, `GET /customers`, `GET /customers/:customerId`, `GET /payments`, `GET/PATCH /profile`, `PATCH /password` | `requireAuth` + `requireAdmin` |
 
 ---
 
@@ -232,7 +233,7 @@ Copy `server/.env.example` to `server/.env` and configure values for your enviro
 ```dotenv
 NODE_ENV=development
 PORT=5001
-MONGO_URI=mongodb://127.0.0.1:27017/pizza-delivery
+MONGO_URI=mongodb://127.0.0.1:27017/manna-crust
 CLIENT_ORIGIN=http://localhost:5173
 
 # Auth / JWT (production requires >= 32 non-placeholder characters)

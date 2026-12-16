@@ -61,7 +61,8 @@ export function Home() {
             <img
               className="relative aspect-square w-full rotate-2 rounded-[3rem] object-cover shadow-2xl shadow-stone-900/20 transition duration-700 hover:rotate-0"
               src={HERO_IMAGE}
-              alt="Fresh margherita pizza with tomatoes and rosemary"
+              alt="Wood-fired Manna Crust Margherita pizza with melted mozzarella and fresh basil"
+              decoding="async"
             />
             <Card className="absolute -bottom-5 left-2 flex items-center gap-3 p-3.5 sm:left-[-1rem]">
               <span className="grid h-11 w-11 place-items-center rounded-full bg-green-100 text-green-700">
@@ -79,7 +80,7 @@ export function Home() {
       <section className="bg-white py-20 sm:py-28">
         <div className="mx-auto max-w-7xl px-5 sm:px-8">
           <div className="mx-auto max-w-2xl text-center">
-            <Badge>Why MannaCrust</Badge>
+            <Badge>Why Manna Crust</Badge>
             <h2 className="mt-5 font-display text-3xl font-bold tracking-tight text-ink sm:text-5xl">
               Better pizza starts with better choices.
             </h2>
@@ -92,6 +93,57 @@ export function Home() {
                 </span>
                 <h3 className="mt-5 font-display text-xl font-bold text-ink">{title}</h3>
                 <p className="mt-3 text-sm leading-6 text-stone-600">{text}</p>
+              </Card>
+            ))}
+          </div>
+        </div>
+      </section>
+
+      <section className="bg-cream py-16 sm:py-20">
+        <div className="mx-auto max-w-7xl px-5 sm:px-8">
+          <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
+            <div>
+              <Badge>Fresh from our kitchen</Badge>
+              <h2 className="mt-4 font-display text-3xl font-bold tracking-tight text-ink sm:text-4xl">
+                Handcrafted crusts, sauces & toppings.
+              </h2>
+            </div>
+            <Link to="/build" className="text-sm font-bold text-tomato hover:underline">
+              Customize yours →
+            </Link>
+          </div>
+          <div className="mt-10 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
+            {[
+              [
+                '/images/options/cheese-burst.jpg',
+                'Molten Cheese Burst Crust',
+                'Cheese-stuffed golden edge baked crisp to order',
+              ],
+              [
+                '/images/options/classic-tomato.jpg',
+                'Sun-Ripened Tomato Herb',
+                'Slow-simmered Italian tomatoes with sweet basil',
+              ],
+              [
+                '/images/promo-pizza.jpg',
+                'Garden Harvest Toppings',
+                'Crisp peppers, mushrooms, olives, and fresh tomatoes',
+              ],
+            ].map(([src, title, desc]) => (
+              <Card key={title} className="group overflow-hidden transition hover:-translate-y-1 hover:shadow-xl">
+                <div className="aspect-[16/10] overflow-hidden">
+                  <img
+                    src={src}
+                    alt={title}
+                    loading="lazy"
+                    decoding="async"
+                    className="h-full w-full object-cover transition duration-500 group-hover:scale-105"
+                  />
+                </div>
+                <div className="p-5">
+                  <h3 className="font-display text-lg font-bold text-ink">{title}</h3>
+                  <p className="mt-1.5 text-sm text-stone-600">{desc}</p>
+                </div>
               </Card>
             ))}
           </div>

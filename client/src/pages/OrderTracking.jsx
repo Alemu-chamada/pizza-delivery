@@ -49,6 +49,8 @@ export function OrderTracking() {
           deliveryDetails: data.deliveryDetails || null,
           total: data.totalAmount || data.totalPrice || 0,
           paymentStatus: data.paymentStatus || 'pending',
+          isConfirmed: Boolean(data.isConfirmed || data.paymentStatus === 'paid'),
+          txRef: data.txRef || null,
           orderStatus: data.orderStatus || 'Order Received',
           step,
         });
@@ -141,12 +143,34 @@ export function OrderTracking() {
 
       <div className="mx-auto grid max-w-6xl gap-8 px-5 py-10 sm:px-8 lg:grid-cols-[1fr_20rem] lg:py-14">
         <div className="space-y-6">
-          <Card className="p-6 sm:p-8">
-            <p className="text-xs font-bold uppercase tracking-widest text-tomato">Order journey</p>
-            <div className="mt-8">
-              <OrderStatusProgress currentStep={order.step} />
-            </div>
-          </Card>
+          {!order.isConfirmed ? (
+            <Card className="border-amber-200 bg-amber-50 p-6 sm:p-8">
+              <p className="text-xs font-bold uppercase tracking-widest text-amber-800">
+                Payment required
+              </p>
+              <h2 className="mt-2 font-display text-2xl font-bold text-ink">
+                This order has not been confirmed yet
+              </h2>
+              <p className="mt-2 text-sm leading-6 text-stone-700">
+                Payment is currently <b>{formatPaymentStatus(order.paymentStatus)}</b>. Orders are only sent to the kitchen once Chapa confirms payment.
+              </p>
+              {order.txRef && (
+                <Link
+                  to={`/payment?tx_ref=${encodeURIComponent(order.txRef)}`}
+                  className="mt-5 inline-flex items-center gap-2 rounded-full bg-tomato px-5 py-2.5 text-sm font-bold text-white"
+                >
+                  Check or retry payment
+                </Link>
+              )}
+            </Card>
+          ) : (
+            <Card className="p-6 sm:p-8">
+              <p className="text-xs font-bold uppercase tracking-widest text-tomato">Order journey</p>
+              <div className="mt-8">
+                <OrderStatusProgress currentStep={order.step} />
+              </div>
+            </Card>
+          )}
           <Card className="p-6 sm:p-8">
             <h2 className="font-display text-2xl font-bold">Pizza summary</h2>
             <p className="mt-4 text-sm leading-7 text-stone-600">
