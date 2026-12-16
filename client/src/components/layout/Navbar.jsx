@@ -13,14 +13,13 @@ export function Navbar({ onLogout }) {
   const links = loggedIn
     ? [
         ["/", "Home"],
+        ["/dashboard", "Dashboard"],
         ["/build", "Build Pizza"],
         ["/orders", "My Orders"],
         ...(isAdmin ? [["/admin", "Admin"]] : []),
       ]
     : [
         ["/", "Home"],
-        ["/build", "Build Pizza"],
-        ["/orders", "My Orders"],
       ];
 
   const handleLogoutConfirm = () => {

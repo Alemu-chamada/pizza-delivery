@@ -98,6 +98,13 @@ export function AuthProvider({ children }) {
     } catch (err) {
       // Ignore network errors on logout
     } finally {
+      try {
+        sessionStorage.removeItem('manna_crust_checkout_draft');
+        sessionStorage.removeItem('last_chapa_tx_ref');
+        sessionStorage.removeItem('last_chapa_order_id');
+      } catch {
+        // ignore storage errors
+      }
       setUser(null);
     }
   };

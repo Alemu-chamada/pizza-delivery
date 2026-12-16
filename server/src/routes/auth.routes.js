@@ -124,13 +124,23 @@ router.post(
   asyncHandler(authController.forgotPassword),
 );
 
-// 8. Reset Password
+// 8. Reset Password (6-digit email verification code + new password)
 router.post(
   '/reset-password',
   authLimiter,
   validate([
-    body('token').notEmpty().withMessage('Reset token is required'),
+    body('email').isEmail().withMessage('Valid email is required'),
+    body('code')
+      .trim()
+      .isLength({ min: 6, max: 6 })
+      .isNumeric()
+      .withMessage('A valid 6-digit verification code is required'),
     body('password')
+      .optional()
+      .isLength({ min: PASSWORD_MIN_LENGTH })
+      .withMessage(`Password must be at least ${PASSWORD_MIN_LENGTH} characters`),
+    body('newPassword')
+      .optional()
       .isLength({ min: PASSWORD_MIN_LENGTH })
       .withMessage(`Password must be at least ${PASSWORD_MIN_LENGTH} characters`),
   ]),
@@ -140,7 +150,7 @@ router.post(
 // 9. Current User Profile (not subject to strict authLimiter)
 router.get('/me', requireAuth, asyncHandler(authController.getMe));
 
-// 10. Google OAuth 2.0 / OpenID Connect (Customer-Only)
+// 10. Google OAuth 2.0 / OpenID Connect (Customers & Linked Admin)
 router.get('/google', asyncHandler(authController.initiateGoogleAuth));
 router.get('/google/callback', asyncHandler(authController.googleAuthCallback));
 router.post(
@@ -150,6 +160,7 @@ router.post(
     body('idToken').optional().isString(),
     body('credential').optional().isString(),
     body('code').optional().isString(),
+    body('portal').optional().isIn(['customer', 'admin']),
   ]),
   asyncHandler(authController.googleLoginPost),
 );

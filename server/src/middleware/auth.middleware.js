@@ -1,11 +1,13 @@
 const { verifyToken, clearTokenCookie } = require('../utils/jwt');
+const { AUTH_SESSION_VERSION } = require('../config/constants');
 const { errorResponse } = require('../utils/apiResponse');
 const User = require('../models/User.model');
 const Admin = require('../models/Admin.model');
 
 /**
  * Authentication middleware.
- * Verifies JWT from httpOnly cookie, validates tokenVersion, and attaches account to req.user.
+ * Verifies JWT from httpOnly cookie, validates session version & tokenVersion,
+ * and attaches account to req.user.
  */
 const requireAuth = async (req, res, next) => {
   const token = req.cookies && req.cookies.token;
@@ -17,12 +19,19 @@ const requireAuth = async (req, res, next) => {
   try {
     const decoded = verifyToken(token);
 
+    if (decoded.sv !== AUTH_SESSION_VERSION) {
+      clearTokenCookie(res);
+      return errorResponse(res, 'Session expired. Please sign in again.', 401);
+    }
+
     let account;
     if (decoded.role === 'admin') {
-      account = await Admin.findById(decoded.id).select('-passwordHash');
+      account = await Admin.findById(decoded.id).select(
+        '-passwordHash -resetToken -resetTokenExpiry -resetCodeResendAfter -resetCodeAttempts',
+      );
     } else {
       account = await User.findById(decoded.id).select(
-        '-passwordHash -verificationToken -verificationTokenExpiry -resetToken -resetTokenExpiry',
+        '-passwordHash -verificationToken -verificationTokenExpiry -verificationCodeResendAfter -resetToken -resetTokenExpiry -resetCodeResendAfter -resetCodeAttempts',
       );
     }
 

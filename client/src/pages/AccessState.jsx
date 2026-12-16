@@ -14,8 +14,8 @@ export function AccessState({ type = "login" }) {
     forbidden: {
       title: "Administrator access required",
       message: "This area is restricted to accounts with the administrator role.",
-      action: "Admin sign in",
-      to: "/admin/login",
+      action: "Back to Dashboard",
+      to: "/dashboard",
     },
     expired: {
       title: "Your session has expired",

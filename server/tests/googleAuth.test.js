@@ -233,39 +233,112 @@ describe('Google OAuth 2.0 / OpenID Connect Customer Authentication', () => {
     expect(res.body.message).toMatch(/Invalid token signature|Google authentication failed/i);
   });
 
-  // 7. Admin Isolation: Google Account Matching Admin Email Cannot Gain Admin Privileges
-  test('7. Google account matching admin email is strictly rejected and cannot gain admin role', async () => {
+  // 7. Linked Admin Google Authentication & Unrelated Google Account Protection
+  test('7. verified matching Google account authenticates existing Admin without duplicate customer', async () => {
     const adminPasswordHash = await bcrypt.hash('Admin@SecretPass123', BCRYPT_SALT_ROUNDS);
     const admin = await Admin.create({
       name: 'System Admin',
-      email: 'admin@pizzaapp.dev',
+      email: 'aliechame07@gmail.com',
       passwordHash: adminPasswordHash,
       role: 'admin',
     });
 
     verifyIdTokenSpy = jest.spyOn(GoogleAuthService, 'verifyGoogleIdToken').mockResolvedValue({
-      sub: 'google_attacker_sub_999',
-      email: 'admin@pizzaapp.dev',
-      name: 'Admin Impersonator',
+      sub: 'google_admin_verified_sub_001',
+      email: 'aliechame07@gmail.com',
+      name: 'Manna Crust Admin',
       email_verified: true,
     });
 
     const res = await request(app)
       .post('/api/auth/google')
-      .send({ idToken: 'token_with_admin_email' });
+      .send({ idToken: 'token_with_verified_admin_email', portal: 'admin' });
 
-    // Must be rejected with HTTP 403 Forbidden
-    expect(res.status).toBe(403);
-    expect(res.body.success).toBe(false);
-    expect(res.body.message).toMatch(/Administrative accounts cannot sign in using Google/i);
+    expect(res.status).toBe(200);
+    expect(res.body.success).toBe(true);
+    expect(res.body.data.user.role).toBe('admin');
+    expect(res.body.data.user.email).toBe('aliechame07@gmail.com');
 
-    // Verify Admin collection record was never modified
-    const untouchedAdmin = await Admin.findById(admin._id);
-    expect(untouchedAdmin.role).toBe('admin');
+    // Existing Admin record linked safely without altering passwordHash or creating a User duplicate
+    const updatedAdmin = await Admin.findById(admin._id);
+    expect(updatedAdmin.googleId).toBe('google_admin_verified_sub_001');
+    expect(updatedAdmin.passwordHash).toBe(adminPasswordHash);
 
-    // Verify no customer record was created with admin role
-    const customerRecord = await User.findOne({ email: 'admin@pizzaapp.dev' });
+    const customerRecord = await User.findOne({ email: 'aliechame07@gmail.com' });
     expect(customerRecord).toBeNull();
+
+    // Admin session cookie grants access to protected /api/admin endpoints
+    const dashRes = await request(app)
+      .get('/api/admin/dashboard')
+      .set('Cookie', res.headers['set-cookie']);
+    expect(dashRes.status).toBe(200);
+
+    // OAuth callback redirects verified Admin directly to /admin dashboard
+    exchangeCodeSpy = jest.spyOn(GoogleAuthService, 'exchangeCodeForPayload').mockResolvedValue({
+      sub: 'google_admin_verified_sub_001',
+      email: 'aliechame07@gmail.com',
+      name: 'Manna Crust Admin',
+      email_verified: true,
+    });
+    const adminState = Buffer.from(JSON.stringify({
+      nonce: 'n1',
+      returnTo: '/admin',
+      from: '/admin/login',
+      portal: 'admin',
+    })).toString('base64url');
+    const cbRes = await request(app).get(`/api/auth/google/callback?code=adm_code&state=${adminState}`);
+    expect(cbRes.status).toBe(302);
+    expect(cbRes.headers.location).toMatch(/\/admin$/);
+  });
+
+  test('7b. unrelated Google account cannot access admin portal or admin APIs; mismatched sub is blocked', async () => {
+    const adminPasswordHash = await bcrypt.hash('Admin@SecretPass123', BCRYPT_SALT_ROUNDS);
+    await Admin.create({
+      name: 'Primary Admin',
+      email: 'aliechame07@gmail.com',
+      passwordHash: adminPasswordHash,
+      googleId: 'linked_admin_sub_original',
+      role: 'admin',
+    });
+
+    // Unrelated Google user attempting portal: 'admin' is rejected 403
+    verifyIdTokenSpy = jest.spyOn(GoogleAuthService, 'verifyGoogleIdToken').mockResolvedValue({
+      sub: 'google_unrelated_sub_777',
+      email: 'stranger@gmail.com',
+      name: 'Stranger',
+      email_verified: true,
+    });
+
+    const portalAttempt = await request(app)
+      .post('/api/auth/google')
+      .send({ idToken: 'unrelated_admin_attempt', portal: 'admin' });
+    expect(portalAttempt.status).toBe(403);
+    expect(portalAttempt.body.message).toMatch(/not authorized for administrator access/i);
+
+    // Normal customer Google login still succeeds for stranger@gmail.com, but gets 403 on /api/admin/dashboard
+    const custLogin = await request(app)
+      .post('/api/auth/google')
+      .send({ idToken: 'normal_customer_google' });
+    expect(custLogin.status).toBe(200);
+    expect(custLogin.body.data.user.role).toBe('customer');
+
+    const forbiddenAdminApi = await request(app)
+      .get('/api/admin/dashboard')
+      .set('Cookie', custLogin.headers['set-cookie']);
+    expect(forbiddenAdminApi.status).toBe(403);
+
+    // Different Google sub claiming admin email is rejected with 403 mismatch
+    verifyIdTokenSpy.mockResolvedValueOnce({
+      sub: 'different_sub_spoof',
+      email: 'aliechame07@gmail.com',
+      name: 'Different Sub',
+      email_verified: true,
+    });
+    const subMismatch = await request(app)
+      .post('/api/auth/google')
+      .send({ idToken: 'mismatch_sub_token', portal: 'admin' });
+    expect(subMismatch.status).toBe(403);
+    expect(subMismatch.body.message).toMatch(/does not match the linked administrator identity/i);
   });
 
   // 8. Existing Password Login Still Works

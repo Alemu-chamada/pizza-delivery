@@ -80,13 +80,17 @@ class GoogleAuthService {
   }
 
   /**
-   * Process verified Google identity and resolve customer account.
-   * Enforces account linking, verified email check, and admin account isolation.
+   * Process verified Google identity and resolve the matching account (Admin or Customer).
+   * - Requires a Google-verified email address (`email_verified === true`).
+   * - Authenticates an existing Admin record when verified Google email matches the Admin email,
+   *   safely linking `googleId` without creating a duplicate user or promoting a customer.
+   * - Rejects unrelated Google accounts when portal === 'admin'.
    *
    * @param {object} payload - Verified Google identity payload
-   * @returns {Promise<User>} Authenticated customer user document
+   * @param {object} [options] - Optional context ({ portal: 'admin' | 'customer' })
+   * @returns {Promise<Admin|User>} Authenticated Admin or Customer document
    */
-  static async processGoogleUser(payload) {
+  static async processGoogleUser(payload, options = {}) {
     const googleId = payload?.sub;
     const email = payload?.email;
     const name = payload?.name;
@@ -100,20 +104,7 @@ class GoogleAuthService {
 
     const normalizedEmail = email.toLowerCase().trim();
 
-    // 1. Strict Admin Isolation:
-    // Google authentication is customer-only. Never convert or link an Admin account.
-    const existingAdmin = await Admin.findOne({ email: normalizedEmail });
-    if (existingAdmin) {
-      const err = new Error(
-        'Administrative accounts cannot sign in using Google. Please use the admin login portal.',
-      );
-      err.statusCode = 403;
-      err.code = 'ADMIN_ACCOUNT_OAUTH_PROHIBITED';
-      throw err;
-    }
-
-    // 2. Google Verified Email Check:
-    // Only trust Google identities where Google has verified the email address.
+    // 1. Google Verified Email Check BEFORE any account resolution or linking:
     if (!emailVerified) {
       const err = new Error(
         'A verified Google email address is required for authentication.',
@@ -123,7 +114,47 @@ class GoogleAuthService {
       throw err;
     }
 
-    // 3. Returning Customer by Google ID:
+    // 2. Trusted Admin Record Match (never auto-promote customers or trust frontend claims):
+    const adminByEmail = await Admin.findOne({ email: normalizedEmail });
+    if (adminByEmail) {
+      if (adminByEmail.googleId && adminByEmail.googleId !== googleId) {
+        const err = new Error(
+          'This Google account does not match the linked administrator identity.',
+        );
+        err.statusCode = 403;
+        err.code = 'GOOGLE_ACCOUNT_MISMATCH';
+        throw err;
+      }
+
+      if (!adminByEmail.googleId) {
+        adminByEmail.googleId = googleId;
+        await adminByEmail.save();
+      }
+      return adminByEmail;
+    }
+
+    // Prevent a previously linked admin googleId from signing in if primary email no longer matches
+    const adminByGoogleId = await Admin.findOne({ googleId });
+    if (adminByGoogleId) {
+      const err = new Error(
+        'Google account email does not match the registered administrator email.',
+      );
+      err.statusCode = 403;
+      err.code = 'GOOGLE_ACCOUNT_MISMATCH';
+      throw err;
+    }
+
+    // 3. Reject unrelated Google accounts attempting to log into the Admin Portal:
+    if (options.portal === 'admin') {
+      const err = new Error(
+        'This Google account is not authorized for administrator access.',
+      );
+      err.statusCode = 403;
+      err.code = 'ADMIN_OAUTH_UNAUTHORIZED';
+      throw err;
+    }
+
+    // 4. Returning Customer by Google ID:
     let user = await User.findOne({ googleId });
     if (user) {
       if (!user.isVerified) {
@@ -133,7 +164,7 @@ class GoogleAuthService {
       return user;
     }
 
-    // 4. Safe Account Linking for Existing Password Customer:
+    // 5. Safe Account Linking for Existing Password Customer:
     // If a customer registered with this email previously, link their Google ID.
     // Crucial: Existing passwordHash is NEVER overwritten or altered.
     user = await User.findOne({ email: normalizedEmail });
@@ -144,7 +175,7 @@ class GoogleAuthService {
       return user;
     }
 
-    // 5. New Customer Account Creation:
+    // 6. New Customer Account Creation:
     user = await User.create({
       name: (name || 'Customer').trim(),
       email: normalizedEmail,
