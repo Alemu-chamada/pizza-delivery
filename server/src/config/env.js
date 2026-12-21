@@ -84,6 +84,33 @@ const validateEnv = () => {
     if (!process.env.CLIENT_ORIGIN) {
       warnings.push('CLIENT_ORIGIN is not set; defaulting to http://localhost:5173.');
     }
+    if (process.env.EMAIL_FROM) {
+      const fromStr = process.env.EMAIL_FROM.trim().replace(/^["'](.*)["']$/, '$1').trim();
+      const hasValidAngle = /^[^<>]*<[^\s@<>]+@[^\s@<>]+\.[^\s@<>]+>$/.test(fromStr);
+      const isPlainEmail = /^[^\s@<>]+@[^\s@<>]+\.[^\s@<>]+$/.test(fromStr);
+      if (!hasValidAngle && !isPlainEmail) {
+        warnings.push('EMAIL_FROM is not in valid RFC 5322 format (use "Manna Crust <sender@domain.com>").');
+      }
+    }
+    if (process.env.GOOGLE_CALLBACK_URL && !process.env.GOOGLE_CALLBACK_URL.trim().startsWith('https://')) {
+      warnings.push('GOOGLE_CALLBACK_URL should use https:// in production and match Google Cloud Console exactly.');
+    }
+    const clientOrigins = getClientOrigins();
+    const callbackUrl = (process.env.GOOGLE_CALLBACK_URL || process.env.SERVER_ORIGIN || '').trim();
+    if (clientOrigins[0] && callbackUrl) {
+      try {
+        const clientHost = new URL(clientOrigins[0]).hostname;
+        const serverHost = new URL(callbackUrl).hostname;
+        const cookieSameSite = (process.env.COOKIE_SAMESITE || 'strict').toLowerCase();
+        if (clientHost !== serverHost && cookieSameSite !== 'none') {
+          warnings.push(
+            `CLIENT_ORIGIN (${clientHost}) and backend (${serverHost}) are cross-site; set COOKIE_SAMESITE=none so httpOnly JWT cookies persist after OAuth redirects.`,
+          );
+        }
+      } catch {
+        // Ignore URL parse error here
+      }
+    }
 
     warnings.forEach((warning) => {
       console.warn(`[ENV WARNING] ${warning}`);

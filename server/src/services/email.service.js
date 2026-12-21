@@ -4,20 +4,102 @@ const {
   RESET_CODE_EXPIRY_MINUTES,
 } = require('../config/constants');
 
+const EMAIL_ADDRESS_REGEX = /^[^\s@<>]+@[^\s@<>]+\.[^\s@<>]+$/;
+
 class EmailService {
   /**
-   * Check if SMTP credentials are configured with non-placeholder values.
+   * Normalize EMAIL_FROM into valid RFC 5322 format (`Name <email@domain>` or `email@domain`).
+   * Repairs unbracketed values like `"Manna Crust user@example.com"` safely.
+   * @param {string} [raw]
+   * @returns {{ valid: boolean, formatted: string, address: string }}
+   */
+  static parseFromAddress(raw = process.env.EMAIL_FROM) {
+    const trimmed = String(raw || '').trim().replace(/^["'](.*)["']$/, '$1').trim();
+    if (!trimmed) {
+      return {
+        valid: false,
+        formatted: 'Manna Crust <noreply@mannacrust.com>',
+        address: 'noreply@mannacrust.com',
+      };
+    }
+
+    const bracketMatch = trimmed.match(/^(.*)<([^>]+)>$/);
+    if (bracketMatch) {
+      const displayName = bracketMatch[1].trim().replace(/^["']|["']$/g, '').trim();
+      const address = bracketMatch[2].trim().toLowerCase();
+      if (!EMAIL_ADDRESS_REGEX.test(address)) {
+        return { valid: false, formatted: '', address: '' };
+      }
+      return {
+        valid: true,
+        formatted: displayName ? `${displayName} <${address}>` : address,
+        address,
+      };
+    }
+
+    if (EMAIL_ADDRESS_REGEX.test(trimmed)) {
+      const address = trimmed.toLowerCase();
+      return { valid: true, formatted: address, address };
+    }
+
+    // Handle malformed unbracketed `"Display Name email@domain.com"`
+    const parts = trimmed.split(/\s+/);
+    const maybeAddress = parts[parts.length - 1].toLowerCase();
+    if (parts.length > 1 && EMAIL_ADDRESS_REGEX.test(maybeAddress)) {
+      const displayName = parts.slice(0, -1).join(' ').replace(/^["']|["']$/g, '').trim();
+      return {
+        valid: true,
+        formatted: displayName ? `${displayName} <${maybeAddress}>` : maybeAddress,
+        address: maybeAddress,
+      };
+    }
+
+    return { valid: false, formatted: '', address: '' };
+  }
+
+  /**
+   * Resolve formatted sender header safely.
+   * @returns {string}
+   */
+  static getFromAddress() {
+    const parsed = EmailService.parseFromAddress(process.env.EMAIL_FROM);
+    if (parsed.valid && parsed.formatted) {
+      return parsed.formatted;
+    }
+    return 'Manna Crust <noreply@mannacrust.com>';
+  }
+
+  /**
+   * Check if SMTP host, port, credentials, and sender address are validly configured.
    * @returns {boolean}
    */
   static isConfigured() {
-    const user = process.env.EMAIL_USER || '';
-    const pass = process.env.EMAIL_PASS || '';
-    if (!user.trim() || !pass.trim()) return false;
+    const host = (process.env.EMAIL_HOST || '').trim();
+    const portNum = Number(process.env.EMAIL_PORT);
+    const user = (process.env.EMAIL_USER || '').trim();
+    const pass = (process.env.EMAIL_PASS || '').trim();
+
+    if (!host || !user || !pass) return false;
+    if (!Number.isInteger(portNum) || portNum < 1 || portNum > 65535) return false;
+
+    const h = host.toLowerCase();
     const u = user.toLowerCase();
     const p = pass.toLowerCase();
-    if (u.includes('placeholder') || u.includes('your_') || p.includes('placeholder') || p.includes('your_')) {
+    const hasPlaceholder = (val) => (
+      val.includes('placeholder') || val.includes('your_') || val.includes('example.com')
+    );
+    if (hasPlaceholder(h) || hasPlaceholder(u) || hasPlaceholder(p)) {
       return false;
     }
+
+    const from = process.env.EMAIL_FROM;
+    if (from !== undefined && String(from).trim() !== '') {
+      const parsedFrom = EmailService.parseFromAddress(from);
+      if (!parsedFrom.valid || parsedFrom.address.includes('yourverifieddomain')) {
+        return false;
+      }
+    }
+
     return true;
   }
 
@@ -26,17 +108,82 @@ class EmailService {
    * @returns {object} Nodemailer transporter instance
    */
   static getTransporter() {
+    const port = Number(process.env.EMAIL_PORT) || 2525;
+    const isImplicitTls = port === 465;
+    const requireStartTls = port === 587;
+
     return nodemailer.createTransport({
-      host: process.env.EMAIL_HOST || 'sandbox.smtp.mailtrap.io',
-      port: Number(process.env.EMAIL_PORT) || 2525,
+      host: (process.env.EMAIL_HOST || 'sandbox.smtp.mailtrap.io').trim(),
+      port,
+      secure: isImplicitTls,
+      ...(requireStartTls ? { requireTLS: true } : {}),
       auth: {
-        user: process.env.EMAIL_USER || '',
-        pass: process.env.EMAIL_PASS || '',
+        user: (process.env.EMAIL_USER || '').trim(),
+        pass: (process.env.EMAIL_PASS || '').trim(),
       },
-      connectionTimeout: 5000,
-      greetingTimeout: 5000,
-      socketTimeout: 8000,
+      connectionTimeout: 10000,
+      greetingTimeout: 10000,
+      socketTimeout: 15000,
     });
+  }
+
+  /**
+   * Send email via configured transporter and verify relay acceptance.
+   * Never logs SMTP credentials, API keys, OTP codes, or message bodies.
+   * @param {object} mailOptions
+   * @param {string} context
+   * @returns {Promise<object>}
+   */
+  static async sendMailSafe(mailOptions, context = 'email') {
+    const transporter = EmailService.getTransporter();
+    const recipient = String(mailOptions.to || '');
+    const recipientDomain = recipient.includes('@') ? recipient.split('@')[1] : 'unknown';
+    const fromParsed = EmailService.parseFromAddress(mailOptions.from);
+
+    try {
+      const info = await transporter.sendMail(mailOptions);
+      const rejected = Array.isArray(info?.rejected) ? info.rejected : [];
+      const accepted = Array.isArray(info?.accepted) ? info.accepted : [];
+
+      if (rejected.length > 0 && accepted.length === 0) {
+        const err = new Error(`SMTP relay rejected recipient for ${context}.`);
+        err.code = 'SMTP_RECIPIENT_REJECTED';
+        err.rejectedCount = rejected.length;
+        err.response = typeof info?.response === 'string' ? info.response.slice(0, 180) : '';
+        throw err;
+      }
+
+      if (process.env.NODE_ENV !== 'test') {
+        console.log('[EmailService] Email accepted by SMTP relay:', JSON.stringify({
+          context,
+          host: (process.env.EMAIL_HOST || '').trim(),
+          port: Number(process.env.EMAIL_PORT) || 2525,
+          fromAddress: fromParsed.address || 'unknown',
+          recipientDomain,
+          messageId: info?.messageId || null,
+          acceptedCount: accepted.length,
+          rejectedCount: rejected.length,
+        }));
+      }
+
+      return info;
+    } catch (err) {
+      if (process.env.NODE_ENV !== 'test') {
+        console.error('[EmailService] SMTP delivery failed:', JSON.stringify({
+          context,
+          host: (process.env.EMAIL_HOST || '').trim(),
+          port: Number(process.env.EMAIL_PORT) || 2525,
+          fromAddress: fromParsed.address || 'unknown',
+          recipientDomain,
+          code: err?.code || null,
+          responseCode: err?.responseCode || null,
+          command: err?.command || null,
+          response: typeof err?.response === 'string' ? err.response.slice(0, 180) : null,
+          message: err?.message || 'Unknown SMTP error',
+        }));
+      }
+      throw err;
+    }
   }
 
   /**
@@ -46,12 +193,7 @@ class EmailService {
    * @returns {Promise<object>} Nodemailer send result
    */
   static async sendVerificationCodeEmail(to, code) {
-    const from = process.env.EMAIL_FROM || 'Manna Crust <noreply@mannacrust.com>';
-
-    // Never log verification codes in production
-    if (process.env.NODE_ENV === 'development') {
-      console.log(`[EmailService] Verification code for ${to}: ${code}`);
-    }
+    const from = EmailService.getFromAddress();
 
     const mailOptions = {
       from,
@@ -84,8 +226,7 @@ class EmailService {
       `,
     };
 
-    const transporter = EmailService.getTransporter();
-    return transporter.sendMail(mailOptions);
+    return EmailService.sendMailSafe(mailOptions, 'verification-code');
   }
 
   /**
@@ -100,7 +241,7 @@ class EmailService {
     }
     const clientOrigin = process.env.CLIENT_ORIGIN || 'http://localhost:5173';
     const verificationUrl = `${clientOrigin}/verify-email?token=${rawToken}`;
-    const from = process.env.EMAIL_FROM || 'Manna Crust <noreply@mannacrust.com>';
+    const from = EmailService.getFromAddress();
 
     const mailOptions = {
       from,
@@ -121,8 +262,7 @@ class EmailService {
       `,
     };
 
-    const transporter = EmailService.getTransporter();
-    return transporter.sendMail(mailOptions);
+    return EmailService.sendMailSafe(mailOptions, 'verification-link');
   }
 
   /**
@@ -133,7 +273,7 @@ class EmailService {
    * @returns {Promise<object>} Nodemailer send result
    */
   static async sendPasswordResetCodeEmail(to, code, expiryMinutes = RESET_CODE_EXPIRY_MINUTES) {
-    const from = process.env.EMAIL_FROM || 'Manna Crust <noreply@mannacrust.com>';
+    const from = EmailService.getFromAddress();
 
     const mailOptions = {
       from,
@@ -180,8 +320,7 @@ class EmailService {
       `,
     };
 
-    const transporter = EmailService.getTransporter();
-    return transporter.sendMail(mailOptions);
+    return EmailService.sendMailSafe(mailOptions, 'password-reset-code');
   }
 
   /**
@@ -191,7 +330,7 @@ class EmailService {
    * @returns {Promise<object>} Nodemailer send result
    */
   static async sendGoogleOnlyResetNoticeEmail(to) {
-    const from = process.env.EMAIL_FROM || 'Manna Crust <noreply@mannacrust.com>';
+    const from = EmailService.getFromAddress();
 
     const mailOptions = {
       from,
@@ -228,8 +367,7 @@ class EmailService {
       `,
     };
 
-    const transporter = EmailService.getTransporter();
-    return transporter.sendMail(mailOptions);
+    return EmailService.sendMailSafe(mailOptions, 'google-only-reset-notice');
   }
 
   /**
@@ -244,7 +382,7 @@ class EmailService {
     }
     const clientOrigin = process.env.CLIENT_ORIGIN || 'http://localhost:5173';
     const resetUrl = `${clientOrigin}/reset-password?token=${rawToken}`;
-    const from = process.env.EMAIL_FROM || 'Manna Crust <noreply@mannacrust.com>';
+    const from = EmailService.getFromAddress();
 
     const mailOptions = {
       from,
@@ -265,8 +403,7 @@ class EmailService {
       `,
     };
 
-    const transporter = EmailService.getTransporter();
-    return transporter.sendMail(mailOptions);
+    return EmailService.sendMailSafe(mailOptions, 'password-reset-link');
   }
 
   /**
@@ -293,7 +430,7 @@ class EmailService {
    */
   static async sendInventoryFailureAlert({ orderId, optionId, reason }) {
     const adminEmail = EmailService.getAdminAlertEmail();
-    const from = process.env.EMAIL_FROM || 'Manna Crust <noreply@mannacrust.com>';
+    const from = EmailService.getFromAddress();
 
     const mailOptions = {
       from,
@@ -314,8 +451,7 @@ class EmailService {
       `,
     };
 
-    const transporter = EmailService.getTransporter();
-    return transporter.sendMail(mailOptions);
+    return EmailService.sendMailSafe(mailOptions, 'inventory-failure-alert');
   }
 
   /**
@@ -330,7 +466,7 @@ class EmailService {
     }
 
     const adminEmail = EmailService.getAdminAlertEmail();
-    const from = process.env.EMAIL_FROM || 'Manna Crust <noreply@mannacrust.com>';
+    const from = EmailService.getFromAddress();
 
     const plainTextList = items
       .map((item) => `- ${item.name} (${item.category}): Current Stock = ${item.currentStock} ${item.unit || 'units'} (Threshold: ${item.lowStockThreshold} ${item.unit || 'units'})`)
@@ -387,8 +523,7 @@ class EmailService {
       `,
     };
 
-    const transporter = EmailService.getTransporter();
-    return transporter.sendMail(mailOptions);
+    return EmailService.sendMailSafe(mailOptions, 'low-stock-alert');
   }
 
   /**
@@ -405,7 +540,7 @@ class EmailService {
     txRef = '',
   }) {
     const adminEmail = EmailService.getAdminAlertEmail();
-    const from = process.env.EMAIL_FROM || 'Manna Crust <noreply@mannacrust.com>';
+    const from = EmailService.getFromAddress();
     const shortId = String(orderId).slice(-6).toUpperCase();
 
     const mailOptions = {
@@ -421,8 +556,7 @@ class EmailService {
       ].filter(Boolean).join('\n'),
     };
 
-    const transporter = EmailService.getTransporter();
-    return transporter.sendMail(mailOptions);
+    return EmailService.sendMailSafe(mailOptions, 'new-order-alert');
   }
 
   /**
@@ -439,7 +573,7 @@ class EmailService {
     reason,
   }) {
     const adminEmail = EmailService.getAdminAlertEmail();
-    const from = process.env.EMAIL_FROM || 'Manna Crust <noreply@mannacrust.com>';
+    const from = EmailService.getFromAddress();
 
     const mailOptions = {
       from,
@@ -454,8 +588,7 @@ class EmailService {
       ].filter(Boolean).join('\n'),
     };
 
-    const transporter = EmailService.getTransporter();
-    return transporter.sendMail(mailOptions);
+    return EmailService.sendMailSafe(mailOptions, 'failed-payment-alert');
   }
 }
 
