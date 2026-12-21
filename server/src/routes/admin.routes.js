@@ -4,6 +4,9 @@ const { requireAdmin } = require('../middleware/role.middleware');
 const asyncHandler = require('../utils/asyncHandler');
 const {
   getDashboardSummary,
+  getNotifications,
+  markNotificationRead,
+  markAllNotificationsRead,
   getInventory,
   updateInventoryItem,
   getAllOrders,
@@ -14,10 +17,13 @@ const {
   deletePizzaOption,
   getCustomers,
   getCustomerDetails,
+  updateCustomerRestriction,
   getPayments,
   getAdminProfile,
   updateAdminProfile,
   changeAdminPassword,
+  revokeAdminSessions,
+  unlinkAdminGoogle,
 } = require('../controllers/admin.controller');
 
 const router = express.Router();
@@ -30,6 +36,9 @@ router.use(requireAuth, requireAdmin);
 
 // Dashboard analytics & notifications
 router.get('/dashboard', asyncHandler(getDashboardSummary));
+router.get('/notifications', asyncHandler(getNotifications));
+router.patch('/notifications/read-all', asyncHandler(markAllNotificationsRead));
+router.patch('/notifications/:notificationId/read', asyncHandler(markNotificationRead));
 
 // Inventory routes
 router.get('/inventory', asyncHandler(getInventory));
@@ -48,6 +57,7 @@ router.delete('/options/:optionId', asyncHandler(deletePizzaOption));
 // Customer management routes
 router.get('/customers', asyncHandler(getCustomers));
 router.get('/customers/:customerId', asyncHandler(getCustomerDetails));
+router.patch('/customers/:customerId/restriction', asyncHandler(updateCustomerRestriction));
 
 // Payment audit routes
 router.get('/payments', asyncHandler(getPayments));
@@ -56,5 +66,7 @@ router.get('/payments', asyncHandler(getPayments));
 router.get('/profile', asyncHandler(getAdminProfile));
 router.patch('/profile', asyncHandler(updateAdminProfile));
 router.patch('/password', asyncHandler(changeAdminPassword));
+router.post('/revoke-sessions', asyncHandler(revokeAdminSessions));
+router.delete('/google-link', asyncHandler(unlinkAdminGoogle));
 
 module.exports = router;

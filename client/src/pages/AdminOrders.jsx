@@ -85,6 +85,22 @@ function OrderDetailModal({ order, onClose }) {
               </div>
             )}
           </div>
+
+          <div className="rounded-2xl bg-stone-50 p-4 text-xs">
+            <span className="text-xs font-bold uppercase tracking-wider text-stone-400">
+              Order history & timeline
+            </span>
+            <div className="mt-2 space-y-1.5 text-stone-600">
+              <p><b>Placed:</b> {order.date}</p>
+              {order.paidAt && (
+                <p><b>Payment verified:</b> {new Date(order.paidAt).toLocaleString()}</p>
+              )}
+              {order.updatedAt && (
+                <p><b>Last status update:</b> {new Date(order.updatedAt).toLocaleString()}</p>
+              )}
+              <p><b>Current stage:</b> {order.orderStatus}</p>
+            </div>
+          </div>
         </div>
 
         <div className="mt-6 flex justify-end">
@@ -163,6 +179,8 @@ export function AdminOrders() {
             orderStatus: order.orderStatus,
             txRef: order.txRef || null,
             paymentReference: order.paymentReference || null,
+            paidAt: order.paidAt || null,
+            updatedAt: order.updatedAt || null,
             step,
           };
         });
@@ -179,8 +197,11 @@ export function AdminOrders() {
 
   useEffect(() => {
     if (view) return;
-    fetchOrders();
-  }, [view, status, paymentStatus, dateFrom, dateTo]);
+    const timer = setTimeout(() => {
+      fetchOrders();
+    }, search ? 250 : 0);
+    return () => clearTimeout(timer);
+  }, [view, status, paymentStatus, dateFrom, dateTo, search]);
 
   if (view === 'loading' || (loading && !view)) {
     return (

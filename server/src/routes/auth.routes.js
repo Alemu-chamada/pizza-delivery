@@ -29,7 +29,7 @@ router.post(
   authLimiter,
   validate([
     body('name').trim().notEmpty().withMessage('Name is required'),
-    body('email').isEmail().withMessage('Valid email is required'),
+    body('email').trim().isEmail().withMessage('Valid email is required'),
     body('password')
       .isLength({ min: PASSWORD_MIN_LENGTH })
       .withMessage(`Password must be at least ${PASSWORD_MIN_LENGTH} characters`),
@@ -42,7 +42,7 @@ router.post(
   '/verify-code',
   authLimiter,
   validate([
-    body('email').isEmail().withMessage('Valid email is required'),
+    body('email').trim().isEmail().withMessage('Valid email is required'),
     body('code')
       .trim()
       .isLength({ min: 6, max: 6 })
@@ -56,7 +56,7 @@ router.post(
   '/verify-email',
   authLimiter,
   validate([
-    body('email').isEmail().withMessage('Valid email is required'),
+    body('email').trim().isEmail().withMessage('Valid email is required'),
     body('code')
       .trim()
       .isLength({ min: 6, max: 6 })
@@ -70,7 +70,7 @@ router.post(
   '/resend-code',
   authLimiter,
   validate([
-    body('email').isEmail().withMessage('Valid email is required'),
+    body('email').trim().isEmail().withMessage('Valid email is required'),
   ]),
   asyncHandler(authController.resendCode),
 );
@@ -91,7 +91,7 @@ router.post(
   '/login',
   authLimiter,
   validate([
-    body('email').isEmail().withMessage('Valid email is required'),
+    body('email').trim().isEmail().withMessage('Valid email is required'),
     body('password').notEmpty().withMessage('Password is required'),
   ]),
   asyncHandler(authController.login),
@@ -102,7 +102,7 @@ router.post(
   '/admin-login',
   authLimiter,
   validate([
-    body('email').isEmail().withMessage('Valid email is required'),
+    body('email').trim().isEmail().withMessage('Valid email is required'),
     body('password').notEmpty().withMessage('Password is required'),
   ]),
   asyncHandler(authController.adminLogin),
@@ -119,7 +119,7 @@ router.post(
   '/forgot-password',
   authLimiter,
   validate([
-    body('email').isEmail().withMessage('Valid email is required'),
+    body('email').trim().isEmail().withMessage('Valid email is required'),
   ]),
   asyncHandler(authController.forgotPassword),
 );
@@ -129,7 +129,7 @@ router.post(
   '/reset-password',
   authLimiter,
   validate([
-    body('email').isEmail().withMessage('Valid email is required'),
+    body('email').trim().isEmail().withMessage('Valid email is required'),
     body('code')
       .trim()
       .isLength({ min: 6, max: 6 })
@@ -147,8 +147,10 @@ router.post(
   asyncHandler(authController.resetPassword),
 );
 
-// 9. Current User Profile (not subject to strict authLimiter)
+// 9. Current User Profile & Self-Service Management (not subject to strict authLimiter)
 router.get('/me', requireAuth, asyncHandler(authController.getMe));
+router.patch('/profile', requireAuth, asyncHandler(authController.updateMyProfile));
+router.patch('/password', requireAuth, asyncHandler(authController.changeMyPassword));
 
 // 10. Google OAuth 2.0 / OpenID Connect (Customers & Linked Admin)
 router.get('/google', asyncHandler(authController.initiateGoogleAuth));

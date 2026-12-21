@@ -6,6 +6,22 @@ const {
 
 class EmailService {
   /**
+   * Check if SMTP credentials are configured with non-placeholder values.
+   * @returns {boolean}
+   */
+  static isConfigured() {
+    const user = process.env.EMAIL_USER || '';
+    const pass = process.env.EMAIL_PASS || '';
+    if (!user.trim() || !pass.trim()) return false;
+    const u = user.toLowerCase();
+    const p = pass.toLowerCase();
+    if (u.includes('placeholder') || u.includes('your_') || p.includes('placeholder') || p.includes('your_')) {
+      return false;
+    }
+    return true;
+  }
+
+  /**
    * Create configured Nodemailer transporter.
    * @returns {object} Nodemailer transporter instance
    */
@@ -369,6 +385,73 @@ class EmailService {
           </p>
         </div>
       `,
+    };
+
+    const transporter = EmailService.getTransporter();
+    return transporter.sendMail(mailOptions);
+  }
+
+  /**
+   * Send new confirmed order alert email to administrator.
+   * @param {object} details
+   * @returns {Promise<object>}
+   */
+  static async sendNewOrderAlert({
+    orderId,
+    customerName,
+    customerEmail,
+    totalPrice,
+    quantity = 1,
+    txRef = '',
+  }) {
+    const adminEmail = EmailService.getAdminAlertEmail();
+    const from = process.env.EMAIL_FROM || 'Manna Crust <noreply@mannacrust.com>';
+    const shortId = String(orderId).slice(-6).toUpperCase();
+
+    const mailOptions = {
+      from,
+      to: adminEmail,
+      subject: `[Manna Crust] New Confirmed Order #${shortId} (${Number(totalPrice).toFixed(2)} ETB)`,
+      text: [
+        `New confirmed order #${shortId}`,
+        `Customer: ${customerName || 'Customer'} (${customerEmail || 'N/A'})`,
+        `Quantity: ${quantity}`,
+        `Total Paid: ${Number(totalPrice).toFixed(2)} ETB`,
+        txRef ? `Chapa txRef: ${txRef}` : '',
+      ].filter(Boolean).join('\n'),
+    };
+
+    const transporter = EmailService.getTransporter();
+    return transporter.sendMail(mailOptions);
+  }
+
+  /**
+   * Send failed or verification-error payment alert email to administrator.
+   * @param {object} details
+   * @returns {Promise<object>}
+   */
+  static async sendFailedPaymentAlert({
+    txRef,
+    customerName,
+    customerEmail,
+    amount,
+    status,
+    reason,
+  }) {
+    const adminEmail = EmailService.getAdminAlertEmail();
+    const from = process.env.EMAIL_FROM || 'Manna Crust <noreply@mannacrust.com>';
+
+    const mailOptions = {
+      from,
+      to: adminEmail,
+      subject: `[Manna Crust] Payment ${status || 'failed'} (${txRef})`,
+      text: [
+        `Payment alert for transaction ${txRef}`,
+        `Status: ${status || 'failed'}`,
+        `Customer: ${customerName || 'Customer'} (${customerEmail || 'N/A'})`,
+        `Amount: ${Number(amount || 0).toFixed(2)} ETB`,
+        reason ? `Reason: ${reason}` : '',
+      ].filter(Boolean).join('\n'),
     };
 
     const transporter = EmailService.getTransporter();

@@ -1,10 +1,48 @@
 const mongoose = require('mongoose');
+const Admin = require('../models/Admin.model');
+const User = require('../models/User.model');
 const Order = require('../models/Order.model');
 const PaymentAttempt = require('../models/PaymentAttempt.model');
 const PizzaOption = require('../models/PizzaOption.model');
+const EmailService = require('../services/email.service');
 const paymentService = require('../services/payment.service');
 const inventoryService = require('../services/inventory.service');
 const { successResponse, errorResponse } = require('../utils/apiResponse');
+
+const notifyAdminOperationalAlert = async (type, payload) => {
+  if (process.env.NODE_ENV === 'test' || !EmailService.isConfigured()) {
+    return;
+  }
+  try {
+    const admin = await Admin.findOne().select('notificationPreferences');
+    const prefs = admin?.notificationPreferences || {};
+
+    let customerName = payload.customerName || '';
+    let customerEmail = payload.customerEmail || '';
+    if (!customerEmail && payload.customerId) {
+      const cust = (await User.findById(payload.customerId).select('name email'))
+        || (await Admin.findById(payload.customerId).select('name email'));
+      customerName = cust?.name || '';
+      customerEmail = cust?.email || '';
+    }
+
+    if (type === 'new_order' && prefs.newOrderAlerts !== false) {
+      await EmailService.sendNewOrderAlert({
+        ...payload,
+        customerName,
+        customerEmail,
+      });
+    } else if (type === 'failed_payment' && prefs.failedPaymentAlerts !== false) {
+      await EmailService.sendFailedPaymentAlert({
+        ...payload,
+        customerName,
+        customerEmail,
+      });
+    }
+  } catch (err) {
+    console.error('[OrderAlert] Admin alert email error:', err.message);
+  }
+};
 
 /**
  * Order Controller
@@ -297,6 +335,14 @@ const finalizeOrderPayment = (
       await attempt.save();
     }
 
+    notifyAdminOperationalAlert('failed_payment', {
+      txRef: attempt?.txRef || order.txRef,
+      customerId: order.customer,
+      amount: attempt?.amount ?? order.totalPrice,
+      status: isCancelled ? 'cancelled' : 'failed',
+      reason: failMessage,
+    });
+
     const err = new Error(failMessage);
     err.statusCode = 400;
     err.code = isCancelled ? 'PAYMENT_CANCELLED' : 'PAYMENT_FAILED';
@@ -525,6 +571,14 @@ const finalizeOrderPayment = (
       await attempt.save();
     }
   }
+
+  notifyAdminOperationalAlert('new_order', {
+    orderId: order._id,
+    customerId: order.customer,
+    totalPrice: order.totalPrice,
+    quantity: order.quantity || 1,
+    txRef: order.txRef,
+  });
 
   return { order, alreadyPaid: false };
 });
@@ -894,6 +948,14 @@ const verifyPayment = async (req, res) => {
         attempt.updatedAt = new Date();
         await attempt.save().catch(() => {});
       }
+
+      notifyAdminOperationalAlert('failed_payment', {
+        txRef: verifyLookupRef,
+        customerId: order.customer,
+        amount: attempt?.amount ?? order.totalPrice,
+        status: 'verification_error',
+        reason: vErr.message || 'Verification gateway error',
+      });
 
       return res.status(502).json({
         success: false,

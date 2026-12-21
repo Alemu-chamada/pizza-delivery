@@ -18,9 +18,7 @@ export function Navbar({ onLogout }) {
         ["/orders", "My Orders"],
         ...(isAdmin ? [["/admin", "Admin"]] : []),
       ]
-    : [
-        ["/", "Home"],
-      ];
+    : [];
 
   const handleLogoutConfirm = () => {
     setConfirmLogout(false);
@@ -39,6 +37,7 @@ export function Navbar({ onLogout }) {
               <NavLink
                 key={to}
                 to={to}
+                end={to === "/"}
                 className={({ isActive }) =>
                   `text-sm font-semibold transition hover:text-tomato ${
                     isActive ? "text-tomato" : "text-stone-600"

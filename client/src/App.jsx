@@ -12,7 +12,6 @@ import { Dashboard } from './pages/Dashboard';
 import { Account } from './pages/Account';
 import { Register } from './pages/Register';
 import { Login } from './pages/Login';
-import { AdminLogin } from './pages/AdminLogin';
 import { VerifyEmail } from './pages/VerifyEmail';
 import { ForgotPassword } from './pages/ForgotPassword';
 import { ResetPassword } from './pages/ResetPassword';
@@ -28,6 +27,7 @@ import { AdminOrders } from './pages/AdminOrders';
 import { AdminMenu } from './pages/AdminMenu';
 import { AdminCustomers } from './pages/AdminCustomers';
 import { AdminPayments } from './pages/AdminPayments';
+import { AdminNotifications } from './pages/AdminNotifications';
 import { AdminSettings } from './pages/AdminSettings';
 import { NotFound } from './pages/NotFound';
 
@@ -95,6 +95,7 @@ function GuestOnly({ children }) {
 
 function AdminAccess({ children }) {
   const { isAuthenticated, isAdmin, loading } = useAuth();
+  const location = useLocation();
 
   if (loading) {
     return (
@@ -105,7 +106,13 @@ function AdminAccess({ children }) {
   }
 
   if (!isAuthenticated) {
-    return <Navigate to="/admin/login" replace />;
+    return (
+      <Navigate
+        to="/login"
+        replace
+        state={{ returnTo: `${location.pathname}${location.search}` }}
+      />
+    );
   }
 
   if (!isAdmin) {
@@ -180,14 +187,7 @@ function AppRoutes() {
             </GuestOnly>
           }
         />
-        <Route
-          path="/admin/login"
-          element={
-            <GuestOnly>
-              <AdminLogin />
-            </GuestOnly>
-          }
-        />
+        <Route path="/admin/login" element={<Navigate to="/login" replace />} />
         <Route path="/verify-email" element={<VerifyEmail />} />
         <Route path="/forgot-password" element={<ForgotPassword />} />
         <Route path="/reset-password" element={<ResetPassword />} />
@@ -272,6 +272,14 @@ function AppRoutes() {
           element={
             <AdminAccess>
               <AdminPayments />
+            </AdminAccess>
+          }
+        />
+        <Route
+          path="/admin/notifications"
+          element={
+            <AdminAccess>
+              <AdminNotifications />
             </AdminAccess>
           }
         />

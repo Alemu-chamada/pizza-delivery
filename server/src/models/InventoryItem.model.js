@@ -40,6 +40,16 @@ const inventoryItemSchema = new mongoose.Schema({
     type: Date,
     default: null,
   },
+  adjustmentHistory: [
+    {
+      previousStock: { type: Number, required: true },
+      newStock: { type: Number, required: true },
+      delta: { type: Number, required: true },
+      reason: { type: String, default: 'Manual adjustment', trim: true },
+      adjustedBy: { type: String, default: 'Admin', trim: true },
+      createdAt: { type: Date, default: Date.now },
+    },
+  ],
   updatedAt: {
     type: Date,
     default: Date.now,

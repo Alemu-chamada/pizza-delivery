@@ -157,6 +157,12 @@ class GoogleAuthService {
     // 4. Returning Customer by Google ID:
     let user = await User.findOne({ googleId });
     if (user) {
+      if (user.isRestricted) {
+        const err = new Error('Your account has been restricted. Please contact support.');
+        err.statusCode = 403;
+        err.code = 'ACCOUNT_RESTRICTED';
+        throw err;
+      }
       if (!user.isVerified) {
         user.isVerified = true;
         await user.save();
@@ -169,6 +175,12 @@ class GoogleAuthService {
     // Crucial: Existing passwordHash is NEVER overwritten or altered.
     user = await User.findOne({ email: normalizedEmail });
     if (user) {
+      if (user.isRestricted) {
+        const err = new Error('Your account has been restricted. Please contact support.');
+        err.statusCode = 403;
+        err.code = 'ACCOUNT_RESTRICTED';
+        throw err;
+      }
       user.googleId = googleId;
       user.isVerified = true;
       await user.save();

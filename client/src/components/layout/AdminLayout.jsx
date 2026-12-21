@@ -21,6 +21,7 @@ export function AdminLayout({ children, title, subtitle, alertCount = 0 }) {
     ['/admin/inventory', 'Inventory', Package],
     ['/admin/customers', 'Customers', Users],
     ['/admin/payments', 'Payments', CreditCard],
+    ['/admin/notifications', 'Notifications', Bell],
     ['/admin/settings', 'Settings', Settings],
   ];
 
@@ -29,13 +30,13 @@ export function AdminLayout({ children, title, subtitle, alertCount = 0 }) {
       <section className="bg-ink text-white">
         <div className="mx-auto max-w-7xl px-5 pb-0 pt-8 sm:px-8 sm:pt-12">
           <div className="flex flex-wrap items-center justify-between gap-3">
-            <Badge>Manna Crust · Admin Portal</Badge>
+            <Badge>Manna Crust · Admin Panel</Badge>
             <Link
-              to="/admin#notifications"
+              to="/admin/notifications"
               className="inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/5 px-3.5 py-1.5 text-xs font-semibold text-stone-200 transition hover:bg-white/10"
             >
               <Bell size={14} className={alertCount > 0 ? 'text-amber-400' : 'text-stone-400'} />
-              <span>{alertCount > 0 ? `${alertCount} Alerts` : 'Notifications'}</span>
+              <span>{alertCount > 0 ? `${alertCount} Unread` : 'Notifications'}</span>
             </Link>
           </div>
           <div className="mt-4 flex flex-col justify-between gap-4 sm:flex-row sm:items-end">

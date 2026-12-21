@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { AlertCircle, Pencil, Plus, Trash2, X } from 'lucide-react';
 import { AdminLayout } from '../components/layout/AdminLayout';
-import { Card, Input, Button, StatusBadge, Badge, Toast, Loader } from '../components/common/UI';
+import { Card, Input, Button, StatusBadge, Badge, Toast, Loader, ConfirmDialog } from '../components/common/UI';
 import * as adminApi from '../api/admin.api';
 
 function OptionModal({ option, onClose, onSaved }) {
@@ -122,12 +122,24 @@ function OptionModal({ option, onClose, onSaved }) {
             onChange={(e) => setForm({ ...form, description: e.target.value })}
           />
 
-          <Input
-            label="Image path or URL"
-            placeholder="/images/options/thin-crust.png"
-            value={form.imageUrl}
-            onChange={(e) => setForm({ ...form, imageUrl: e.target.value })}
-          />
+          <div className="flex items-center gap-3">
+            <img
+              src={form.imageUrl || '/images/options/default-pizza.svg'}
+              alt={form.name || 'Option preview'}
+              onError={(e) => {
+                e.currentTarget.src = '/images/options/default-pizza.svg';
+              }}
+              className="h-14 w-14 shrink-0 rounded-xl border border-stone-200 object-cover bg-stone-50"
+            />
+            <div className="flex-1">
+              <Input
+                label="Image path or URL"
+                placeholder="/images/options/thin-crust.jpg"
+                value={form.imageUrl}
+                onChange={(e) => setForm({ ...form, imageUrl: e.target.value })}
+              />
+            </div>
+          </div>
 
           {!isEdit && (
             <div className="grid grid-cols-3 gap-3">
@@ -185,6 +197,8 @@ export function AdminMenu() {
   const [search, setSearch] = useState('');
   const [category, setCategory] = useState('All');
   const [modalOption, setModalOption] = useState(null);
+  const [confirmDelete, setConfirmDelete] = useState(null);
+  const [deleting, setDeleting] = useState(false);
   const [toast, setToast] = useState('');
 
   const fetchOptions = async () => {
@@ -241,17 +255,22 @@ export function AdminMenu() {
   };
 
   const handleDelete = async (opt) => {
+    setDeleting(true);
     try {
       const res = await adminApi.deleteAdminOption(opt._id);
       if (res?.success) {
         setOptions((prev) => prev.filter((o) => o._id !== opt._id));
+        setConfirmDelete(null);
         setToast(`Removed "${opt.name}".`);
       }
     } catch (err) {
+      setConfirmDelete(null);
       setToast(
         err?.response?.data?.message
           || 'Cannot delete option referenced by existing orders. Deactivate it instead.',
       );
+    } finally {
+      setDeleting(false);
     }
   };
 
@@ -333,8 +352,20 @@ export function AdminMenu() {
               {filtered.map((opt) => (
                 <tr key={opt._id} className="hover:bg-stone-50/70">
                   <td className="px-5 py-4">
-                    <b>{opt.name}</b>
-                    <p className="mt-0.5 max-w-xs truncate text-xs text-stone-500">{opt.description}</p>
+                    <div className="flex items-center gap-3">
+                      <img
+                        src={opt.imageUrl || '/images/options/default-pizza.svg'}
+                        alt={opt.name}
+                        onError={(e) => {
+                          e.currentTarget.src = '/images/options/default-pizza.svg';
+                        }}
+                        className="h-10 w-10 shrink-0 rounded-lg border border-stone-200 object-cover bg-stone-50"
+                      />
+                      <div className="min-w-0">
+                        <b>{opt.name}</b>
+                        <p className="mt-0.5 max-w-xs truncate text-xs text-stone-500">{opt.description}</p>
+                      </div>
+                    </div>
                   </td>
                   <td className="px-5 py-4 capitalize">{opt.category}</td>
                   <td className="px-5 py-4 font-bold">{Number(opt.basePrice).toFixed(2)} ETB</td>
@@ -355,7 +386,7 @@ export function AdminMenu() {
                       <Button
                         variant="ghost"
                         className="text-red-600 hover:bg-red-50"
-                        onClick={() => handleDelete(opt)}
+                        onClick={() => setConfirmDelete(opt)}
                         title="Delete (only if unused in historical orders)"
                       >
                         <Trash2 size={14} />
@@ -376,6 +407,15 @@ export function AdminMenu() {
           onSaved={handleSaved}
         />
       )}
+      <ConfirmDialog
+        open={Boolean(confirmDelete)}
+        title={`Delete "${confirmDelete?.name}"?`}
+        message="Options referenced by historical orders cannot be deleted and must be deactivated instead."
+        confirmLabel="Delete option"
+        loading={deleting}
+        onCancel={() => setConfirmDelete(null)}
+        onConfirm={() => handleDelete(confirmDelete)}
+      />
       <Toast message={toast} onClose={() => setToast('')} />
     </AdminLayout>
   );

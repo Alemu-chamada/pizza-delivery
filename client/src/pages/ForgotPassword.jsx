@@ -9,7 +9,7 @@ export function ForgotPassword({ initialStep = 'request' }) {
   const location = useLocation();
   const [params] = useSearchParams();
 
-  const returnLoginPath = location.state?.from === '/admin/login' ? '/admin/login' : '/login';
+  const returnLoginPath = '/login';
   const initialEmail = (params.get('email') || location.state?.email || '').trim().toLowerCase();
   const initialCode = (params.get('code') || '').replace(/\D/g, '').slice(0, 6);
 
