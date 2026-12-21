@@ -112,3 +112,33 @@ export const changeAdminPassword = async (payload) => {
   const response = await api.patch('/admin/password', payload);
   return response.data;
 };
+
+export const getNotifications = async () => {
+  const response = await api.get('/admin/notifications');
+  return response.data;
+};
+
+export const markNotificationRead = async (notificationId, read = true) => {
+  const response = await api.patch(`/admin/notifications/${encodeURIComponent(notificationId)}/read`, { read });
+  return response.data;
+};
+
+export const markAllNotificationsRead = async (ids = []) => {
+  const response = await api.patch('/admin/notifications/read-all', { ids });
+  return response.data;
+};
+
+export const updateCustomerRestriction = async (customerId, payload) => {
+  const response = await api.patch(`/admin/customers/${customerId}/restriction`, payload);
+  return response.data;
+};
+
+export const revokeAdminSessions = async () => {
+  const response = await api.post('/admin/revoke-sessions');
+  return response.data;
+};
+
+export const unlinkAdminGoogle = async () => {
+  const response = await api.delete('/admin/google-link');
+  return response.data;
+};

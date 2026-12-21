@@ -1,4 +1,5 @@
 const cron = require('node-cron');
+const Admin = require('../models/Admin.model');
 const InventoryItem = require('../models/InventoryItem.model');
 const Order = require('../models/Order.model');
 const PaymentAttempt = require('../models/PaymentAttempt.model');
@@ -34,6 +35,20 @@ const checkLowStockAndAlert = async () => {
         count: 0,
         items: [],
       };
+    }
+
+    const adminCount = await Admin.countDocuments();
+    if (adminCount > 0) {
+      const enabledAdminExists = await Admin.exists({
+        'notificationPreferences.lowStockAlerts': { $ne: false },
+      });
+      if (!enabledAdminExists) {
+        return {
+          alerted: false,
+          count: 0,
+          items: [],
+        };
+      }
     }
 
     // Dispatch aggregated low-stock email

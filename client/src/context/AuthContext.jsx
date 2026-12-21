@@ -52,24 +52,6 @@ export function AuthProvider({ children }) {
     return res;
   };
 
-  const adminLogin = async (credentials) => {
-    const res = await authApi.adminLogin(credentials);
-    const resolvedUser = res?.data?.user || res?.data?.data?.user || res?.data?.admin || res?.admin || res?.user;
-    if (resolvedUser) {
-      setUser(resolvedUser);
-    }
-    try {
-      const meRes = await authApi.getMe();
-      const meUser = meRes?.data?.user || meRes?.data?.data?.user || meRes?.user;
-      if (meUser) {
-        setUser(meUser);
-      }
-    } catch (e) {
-      // Keep resolvedUser
-    }
-    return res;
-  };
-
   const googleLogin = async (data) => {
     const res = await authApi.googleAuth(data);
     const resolvedUser = res?.data?.user || res?.data?.data?.user || res?.user;
@@ -90,11 +72,7 @@ export function AuthProvider({ children }) {
 
   const logout = async () => {
     try {
-      if (user?.role === 'admin') {
-        await authApi.adminLogout();
-      } else {
-        await authApi.logout();
-      }
+      await authApi.logout();
     } catch (err) {
       // Ignore network errors on logout
     } finally {
@@ -115,7 +93,6 @@ export function AuthProvider({ children }) {
     loading,
     refreshUser,
     login,
-    adminLogin,
     googleLogin,
     logout,
     isAuthenticated: !!user,

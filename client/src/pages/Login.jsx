@@ -12,7 +12,8 @@ export function Login() {
   const [searchParams] = useSearchParams();
   const { login } = useAuth();
 
-  const returnTo = location.state?.returnTo || "/dashboard";
+  const explicitReturnTo = location.state?.returnTo || "";
+  const returnTo = explicitReturnTo || "/dashboard";
   const [form, setForm] = useState({
     email: location.state?.email || "",
     password: "",
@@ -28,7 +29,7 @@ export function Login() {
       const errorMap = {
         cancelled: 'Google sign-in was cancelled.',
         google_cancelled: 'Google sign-in was cancelled.',
-        admin_oauth_prohibited: 'Admin accounts cannot sign in here. Please use the Admin portal.',
+        account_restricted: 'Your account has been restricted. Please contact support.',
         admin_oauth_unauthorized: 'This Google account is not authorized for administrator access.',
         google_account_mismatch: 'This Google account does not match the linked administrator identity.',
         google_oauth_not_configured: 'Google OAuth is not configured yet in server environment.',
@@ -63,18 +64,22 @@ export function Login() {
         if (res?.success) {
           const userObj = res?.data?.user || res?.data?.data?.user || res?.user;
           const authRole = userObj?.role || res?.data?.role;
+          const checkoutState = {
+            selections: location.state?.selections,
+            options: location.state?.options,
+            quantity: location.state?.quantity,
+            deliveryDetails: location.state?.deliveryDetails,
+          };
           if (authRole === 'admin') {
-            navigate('/admin', { replace: true });
+            const adminTarget = explicitReturnTo && explicitReturnTo !== '/login'
+              ? explicitReturnTo
+              : '/admin';
+            navigate(adminTarget, { replace: true, state: checkoutState });
           } else {
-            navigate(returnTo, {
-              replace: true,
-              state: {
-                selections: location.state?.selections,
-                options: location.state?.options,
-                quantity: location.state?.quantity,
-                deliveryDetails: location.state?.deliveryDetails,
-              },
-            });
+            const customerTarget = explicitReturnTo && !explicitReturnTo.startsWith('/admin')
+              ? explicitReturnTo
+              : '/dashboard';
+            navigate(customerTarget, { replace: true, state: checkoutState });
           }
         } else {
           setServerError(res?.message || "Invalid credentials.");

@@ -1,9 +1,111 @@
 import React, { useEffect, useState } from 'react';
-import { AlertCircle, CheckCircle2, Clock, CreditCard, ShieldAlert } from 'lucide-react';
+import { AlertCircle, CheckCircle2, Clock, CreditCard, Eye, ShieldAlert, X } from 'lucide-react';
 import { AdminLayout } from '../components/layout/AdminLayout';
 import { Card, Input, Button, StatusBadge, Loader } from '../components/common/UI';
 import { formatPaymentStatus, getPaymentTone } from '../utils/formatters';
 import * as adminApi from '../api/admin.api';
+
+function PaymentDetailModal({ payment, onClose }) {
+  if (!payment) return null;
+  return (
+    <div className="fixed inset-0 z-50 grid place-items-center bg-ink/60 p-5 backdrop-blur-sm">
+      <Card className="max-h-[88vh] w-full max-w-lg overflow-y-auto p-6 sm:p-8">
+        <div className="flex items-start justify-between gap-4">
+          <div>
+            <span className="text-xs font-bold uppercase tracking-wider text-stone-400">
+              Payment Verification Audit
+            </span>
+            <h2 className="mt-1 font-display text-2xl font-bold break-all">{payment.txRef}</h2>
+            <p className="text-xs text-stone-500">
+              {payment.customer?.name || 'Customer'} ({payment.customer?.email || 'N/A'})
+            </p>
+          </div>
+          <button
+            onClick={onClose}
+            className="grid h-10 w-10 place-items-center rounded-full bg-stone-100 hover:bg-stone-200"
+            aria-label="Close"
+          >
+            <X size={18} />
+          </button>
+        </div>
+
+        <div className="mt-5 space-y-4 text-sm">
+          <div className="grid grid-cols-2 gap-3 rounded-2xl bg-stone-50 p-4">
+            <div>
+              <span className="text-xs text-stone-400">Amount</span>
+              <p className="mt-1 font-display text-xl font-bold text-tomato">
+                {Number(payment.amount || 0).toFixed(2)} {payment.currency || 'ETB'}
+              </p>
+            </div>
+            <div>
+              <span className="text-xs text-stone-400">Status</span>
+              <div className="mt-1">
+                <StatusBadge tone={getPaymentTone(payment.status)}>
+                  {formatPaymentStatus(payment.status)}
+                </StatusBadge>
+              </div>
+            </div>
+            <div>
+              <span className="text-xs text-stone-400">Verification state</span>
+              <p className="mt-1 font-semibold capitalize">
+                {(payment.verificationState || 'pending').replace('_', ' ')}
+              </p>
+            </div>
+            <div>
+              <span className="text-xs text-stone-400">Chapa reference</span>
+              <p className="mt-1 font-mono text-xs break-all">
+                {payment.providerReference || 'Not assigned yet'}
+              </p>
+            </div>
+            <div>
+              <span className="text-xs text-stone-400">Order</span>
+              <p className="mt-1 font-mono text-xs">
+                {payment.orderId ? `#${String(payment.orderId).slice(-6).toUpperCase()}` : '—'}
+                {payment.orderStatus ? ` (${payment.orderStatus})` : ''}
+              </p>
+            </div>
+            <div>
+              <span className="text-xs text-stone-400">Gateway fee / API</span>
+              <p className="mt-1 text-xs">
+                {Number(payment.gatewayCharge || 0).toFixed(2)} ETB · Chapa {payment.apiVersion || 'v1'}
+              </p>
+            </div>
+            {payment.verifiedAt && (
+              <div className="col-span-2 border-t border-stone-200 pt-2 text-xs text-stone-600">
+                <b>Verified at:</b> {new Date(payment.verifiedAt).toLocaleString()}
+              </div>
+            )}
+            {payment.failureReason && (
+              <div className="col-span-2 rounded-xl bg-red-50 p-3 text-xs text-red-700">
+                <b>Failure / verification note:</b> {payment.failureReason}
+              </div>
+            )}
+          </div>
+
+          {Array.isArray(payment.webhookEvents) && payment.webhookEvents.length > 0 && (
+            <div className="rounded-2xl bg-stone-50 p-4">
+              <span className="text-xs font-bold uppercase tracking-wider text-stone-400">
+                Webhook Events ({payment.webhookEvents.length})
+              </span>
+              <div className="mt-2 space-y-1.5 text-xs">
+                {payment.webhookEvents.map((ev, idx) => (
+                  <div key={idx} className="flex justify-between text-stone-600">
+                    <span>{ev.event || 'webhook'} ({ev.status || 'ok'})</span>
+                    <span>{ev.receivedAt ? new Date(ev.receivedAt).toLocaleString() : ''}</span>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+        </div>
+
+        <div className="mt-6 flex justify-end">
+          <Button variant="secondary" onClick={onClose}>Close</Button>
+        </div>
+      </Card>
+    </div>
+  );
+}
 
 export function AdminPayments() {
   const [payments, setPayments] = useState([]);
@@ -17,6 +119,7 @@ export function AdminPayments() {
   const [error, setError] = useState(null);
   const [statusFilter, setStatusFilter] = useState('All');
   const [search, setSearch] = useState('');
+  const [selectedPayment, setSelectedPayment] = useState(null);
 
   const fetchPayments = async () => {
     setLoading(true);
@@ -133,6 +236,7 @@ export function AdminPayments() {
             <option value="paid">Successful</option>
             <option value="pending">Pending</option>
             <option value="failed">Failed / Cancelled</option>
+            <option value="cancelled">Cancelled only</option>
           </select>
         </label>
       </div>
@@ -149,12 +253,13 @@ export function AdminPayments() {
                 <th className="px-5 py-4 font-bold">Payment Status</th>
                 <th className="px-5 py-4 font-bold">Verification</th>
                 <th className="px-5 py-4 font-bold">Date</th>
+                <th className="px-5 py-4 font-bold text-right">Audit</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-stone-100">
               {filtered.length === 0 ? (
                 <tr>
-                  <td colSpan="7" className="px-5 py-8 text-center text-stone-500">
+                  <td colSpan="8" className="px-5 py-8 text-center text-stone-500">
                     No payment records match your filters.
                   </td>
                 </tr>
@@ -196,6 +301,11 @@ export function AdminPayments() {
                     <td className="px-5 py-4 text-xs text-stone-500">
                       {new Date(p.createdAt).toLocaleString()}
                     </td>
+                    <td className="px-5 py-4 text-right">
+                      <Button variant="secondary" onClick={() => setSelectedPayment(p)}>
+                        <Eye size={14} /> Details
+                      </Button>
+                    </td>
                   </tr>
                 ))
               )}
@@ -203,6 +313,9 @@ export function AdminPayments() {
           </table>
         </div>
       </Card>
+      {selectedPayment && (
+        <PaymentDetailModal payment={selectedPayment} onClose={() => setSelectedPayment(null)} />
+      )}
     </AdminLayout>
   );
 }

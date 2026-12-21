@@ -57,6 +57,10 @@ const adminSchema = new mongoose.Schema({
     newOrderAlerts: { type: Boolean, default: true },
     failedPaymentAlerts: { type: Boolean, default: true },
   },
+  readNotificationIds: {
+    type: [String],
+    default: [],
+  },
   createdAt: {
     type: Date,
     default: Date.now,

@@ -15,18 +15,18 @@ export const login = async ({ email, password, rememberMe = false }) => {
   return response.data;
 };
 
-export const adminLogin = async ({ email, password }) => {
-  const response = await api.post('/auth/admin-login', { email, password });
-  return response.data;
-};
-
 export const logout = async () => {
   const response = await api.post('/auth/logout');
   return response.data;
 };
 
-export const adminLogout = async () => {
-  const response = await api.post('/auth/admin-logout');
+export const updateProfile = async ({ name }) => {
+  const response = await api.patch('/auth/profile', { name });
+  return response.data;
+};
+
+export const changePassword = async ({ currentPassword, newPassword }) => {
+  const response = await api.patch('/auth/password', { currentPassword, newPassword });
   return response.data;
 };
 

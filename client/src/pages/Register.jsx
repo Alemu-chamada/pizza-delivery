@@ -19,7 +19,7 @@ export function Register() {
       const errorMap = {
         cancelled: 'Google sign-in was cancelled.',
         google_cancelled: 'Google sign-in was cancelled.',
-        admin_oauth_prohibited: 'Admin accounts cannot sign in using Google. Please use the Admin portal.',
+        account_restricted: 'Your account has been restricted. Please contact support.',
         google_oauth_not_configured: 'Google OAuth is not configured yet in server environment.',
         unverified_google_email: 'Your Google email is unverified. Please verify your email with Google first.',
         invalid_state: 'Security verification failed during Google sign-in. Please try again.',

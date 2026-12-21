@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import { AlertCircle, Pencil, Plus, X } from 'lucide-react';
+import { AlertCircle, History, Pencil, Plus, X } from 'lucide-react';
 import { AdminLayout } from '../components/layout/AdminLayout';
 import { Card, Input, Button, StatusBadge, Badge, Toast, Loader } from '../components/common/UI';
 import * as adminApi from '../api/admin.api';
@@ -19,6 +19,7 @@ function StockUpdateModal({ item, onClose, onSave }) {
   const [addAmount, setAddAmount] = useState('25');
   const [threshold, setThreshold] = useState(String(item.threshold));
   const [unit, setUnit] = useState(item.unit || 'units');
+  const [reason, setReason] = useState('');
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
 
@@ -32,6 +33,7 @@ function StockUpdateModal({ item, onClose, onSave }) {
     const payload = {
       lowStockThreshold: threshValue,
       unit: unit.trim() || 'units',
+      ...(reason.trim() ? { reason: reason.trim() } : {}),
     };
 
     if (mode === 'add') {
@@ -134,6 +136,12 @@ function StockUpdateModal({ item, onClose, onSave }) {
               onChange={(event) => setUnit(event.target.value)}
             />
           </div>
+          <Input
+            label="Adjustment reason (optional)"
+            placeholder="Morning supplier delivery"
+            value={reason}
+            onChange={(event) => setReason(event.target.value)}
+          />
           {error && <p className="text-xs font-medium text-red-600">{error}</p>}
         </div>
         <div className="mt-7 flex justify-end gap-3">
@@ -143,6 +151,63 @@ function StockUpdateModal({ item, onClose, onSave }) {
           <Button loading={loading} onClick={save}>
             Save stock
           </Button>
+        </div>
+      </Card>
+    </div>
+  );
+}
+
+function AdjustmentHistoryModal({ item, onClose }) {
+  const history = [...(item.adjustmentHistory || [])].reverse();
+  return (
+    <div className="fixed inset-0 z-50 grid place-items-center bg-ink/60 p-5 backdrop-blur-sm">
+      <Card className="max-h-[85vh] w-full max-w-lg overflow-y-auto p-6 sm:p-8">
+        <div className="flex items-start justify-between gap-4">
+          <div>
+            <Badge>Adjustment history</Badge>
+            <h2 className="mt-3 font-display text-2xl font-bold">{item.ingredient}</h2>
+            <p className="mt-1 text-xs text-stone-500">
+              Current stock: <b>{item.stock} {item.unit}</b>
+            </p>
+          </div>
+          <button
+            onClick={onClose}
+            className="grid h-10 w-10 place-items-center rounded-full bg-stone-100 hover:bg-stone-200"
+            aria-label="Close"
+          >
+            <X size={18} />
+          </button>
+        </div>
+
+        <div className="mt-5">
+          {history.length === 0 ? (
+            <p className="rounded-2xl bg-stone-50 p-5 text-center text-sm text-stone-500">
+              No manual stock adjustments recorded for this ingredient yet.
+            </p>
+          ) : (
+            <div className="space-y-2.5">
+              {history.map((entry, idx) => (
+                <div key={idx} className="rounded-2xl border border-stone-200 p-4 text-xs">
+                  <div className="flex items-center justify-between gap-2">
+                    <b className={entry.delta >= 0 ? 'text-green-700' : 'text-red-700'}>
+                      {entry.delta >= 0 ? `+${entry.delta}` : entry.delta} {item.unit}
+                    </b>
+                    <span className="text-stone-400">
+                      {entry.createdAt ? new Date(entry.createdAt).toLocaleString() : ''}
+                    </span>
+                  </div>
+                  <p className="mt-1 text-stone-700">
+                    {entry.previousStock} → <b>{entry.newStock}</b> {item.unit} · {entry.reason || 'Manual adjustment'}
+                  </p>
+                  <p className="mt-0.5 text-stone-400">By {entry.adjustedBy || 'Admin'}</p>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+
+        <div className="mt-6 flex justify-end">
+          <Button variant="secondary" onClick={onClose}>Close</Button>
         </div>
       </Card>
     </div>
@@ -283,6 +348,7 @@ export function AdminInventory() {
   const [error, setError] = useState(null);
 
   const [editing, setEditing] = useState(null);
+  const [historyItem, setHistoryItem] = useState(null);
   const [creatingOption, setCreatingOption] = useState(false);
   const [toast, setToast] = useState('');
   const [search, setSearch] = useState('');
@@ -303,10 +369,12 @@ export function AdminInventory() {
             id: item._id,
             ingredient: item.name,
             linkedOptionName: item.linkedPizzaOption?.name || item.name,
+            linkedOptionAvailable: item.linkedPizzaOption?.isAvailable ?? true,
             category: capCat,
             stock: item.currentStock,
             threshold: item.lowStockThreshold,
             unit: item.unit || 'units',
+            adjustmentHistory: Array.isArray(item.adjustmentHistory) ? item.adjustmentHistory : [],
           };
         });
         setItems(formatted);
@@ -376,6 +444,9 @@ export function AdminInventory() {
               stock: updated.currentStock,
               threshold: updated.lowStockThreshold,
               unit: updated.unit || it.unit,
+              adjustmentHistory: Array.isArray(updated.adjustmentHistory)
+                ? updated.adjustmentHistory
+                : it.adjustmentHistory,
             }
             : it
         ))
@@ -488,9 +559,14 @@ export function AdminInventory() {
                       <StatusBadge tone={status.tone}>{status.label}</StatusBadge>
                     </td>
                     <td className="px-5 py-4 text-right">
-                      <Button variant="secondary" onClick={() => setEditing(item)}>
-                        <Pencil size={14} /> Update
-                      </Button>
+                      <div className="inline-flex gap-2">
+                        <Button variant="secondary" onClick={() => setHistoryItem(item)}>
+                          <History size={14} /> History
+                        </Button>
+                        <Button variant="secondary" onClick={() => setEditing(item)}>
+                          <Pencil size={14} /> Update
+                        </Button>
+                      </div>
                     </td>
                   </tr>
                 );
@@ -525,13 +601,22 @@ export function AdminInventory() {
                     <b className="mt-1 block">{item.unit}</b>
                   </div>
                 </div>
-                <Button
-                  variant="secondary"
-                  className="mt-4 w-full"
-                  onClick={() => setEditing(item)}
-                >
-                  <Pencil size={14} /> Update stock
-                </Button>
+                <div className="mt-4 grid grid-cols-2 gap-2">
+                  <Button
+                    variant="secondary"
+                    className="w-full"
+                    onClick={() => setHistoryItem(item)}
+                  >
+                    <History size={14} /> History
+                  </Button>
+                  <Button
+                    variant="secondary"
+                    className="w-full"
+                    onClick={() => setEditing(item)}
+                  >
+                    <Pencil size={14} /> Update stock
+                  </Button>
+                </div>
               </div>
             );
           })}
@@ -543,6 +628,12 @@ export function AdminInventory() {
           item={editing}
           onClose={() => setEditing(null)}
           onSave={handleSaveStock}
+        />
+      )}
+      {historyItem && (
+        <AdjustmentHistoryModal
+          item={historyItem}
+          onClose={() => setHistoryItem(null)}
         />
       )}
       {creatingOption && (

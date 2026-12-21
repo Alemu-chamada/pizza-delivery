@@ -1,13 +1,14 @@
 import React, { useEffect, useState } from 'react';
-import { AlertCircle, Eye, Search, User, X } from 'lucide-react';
+import { AlertCircle, Eye, Search, ShieldOff, ShieldCheck, User, X } from 'lucide-react';
 import { AdminLayout } from '../components/layout/AdminLayout';
-import { Card, Input, Button, StatusBadge, Loader } from '../components/common/UI';
+import { Card, Input, Button, StatusBadge, Loader, Toast } from '../components/common/UI';
 import { formatPaymentStatus, getOrderStatusTone, getPaymentTone } from '../utils/formatters';
 import * as adminApi from '../api/admin.api';
 
-function CustomerDetailModal({ customerId, onClose }) {
+function CustomerDetailModal({ customerId, onClose, onRestrictionChanged }) {
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(true);
+  const [toggling, setToggling] = useState(false);
   const [error, setError] = useState('');
 
   useEffect(() => {
@@ -33,6 +34,33 @@ function CustomerDetailModal({ customerId, onClose }) {
       mounted = false;
     };
   }, [customerId]);
+
+  const handleToggleRestriction = async () => {
+    if (!data?.customer) return;
+    const nextRestricted = !data.customer.isRestricted;
+    setToggling(true);
+    try {
+      const res = await adminApi.updateCustomerRestriction(customerId, {
+        isRestricted: nextRestricted,
+        reason: nextRestricted ? 'Restricted by administrator' : '',
+      });
+      if (res?.success) {
+        setData((prev) => ({
+          ...prev,
+          customer: {
+            ...prev.customer,
+            isRestricted: nextRestricted,
+            restrictedReason: nextRestricted ? 'Restricted by administrator' : '',
+          },
+        }));
+        onRestrictionChanged?.(customerId, nextRestricted);
+      }
+    } catch (err) {
+      setError(err?.response?.data?.message || 'Failed to update customer restriction.');
+    } finally {
+      setToggling(false);
+    }
+  };
 
   return (
     <div className="fixed inset-0 z-50 grid place-items-center bg-ink/60 p-5 backdrop-blur-sm">
@@ -81,12 +109,37 @@ function CustomerDetailModal({ customerId, onClose }) {
               </div>
               <div>
                 <span className="text-xs text-stone-400">Status</span>
-                <div className="mt-1">
+                <div className="mt-1 flex flex-wrap gap-1">
                   <StatusBadge tone={data.customer.isVerified ? 'success' : 'neutral'}>
                     {data.customer.isVerified ? 'Verified' : 'Unverified'}
                   </StatusBadge>
+                  {data.customer.isRestricted && (
+                    <StatusBadge tone="danger">Restricted</StatusBadge>
+                  )}
                 </div>
               </div>
+            </div>
+
+            <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-stone-200 p-4 text-xs">
+              <div>
+                <b className="block text-sm text-ink">Account access</b>
+                <span className="text-stone-500">
+                  {data.customer.isRestricted
+                    ? 'Account is currently restricted and cannot sign in.'
+                    : 'Account is active and permitted to place orders.'}
+                </span>
+              </div>
+              <Button
+                variant="secondary"
+                loading={toggling}
+                onClick={handleToggleRestriction}
+              >
+                {data.customer.isRestricted ? (
+                  <><ShieldCheck size={14} /> Restore access</>
+                ) : (
+                  <><ShieldOff size={14} /> Restrict account</>
+                )}
+              </Button>
             </div>
 
             <div>
@@ -157,6 +210,7 @@ export function AdminCustomers() {
   const [error, setError] = useState('');
   const [search, setSearch] = useState('');
   const [selectedId, setSelectedId] = useState(null);
+  const [toast, setToast] = useState('');
 
   const fetchCustomers = async () => {
     setLoading(true);
@@ -248,9 +302,12 @@ export function AdminCustomers() {
                     </td>
                     <td className="px-5 py-4 capitalize">{c.authProvider || 'local'}</td>
                     <td className="px-5 py-4">
-                      <StatusBadge tone={c.isVerified ? 'success' : 'neutral'}>
-                        {c.isVerified ? 'Verified' : 'Unverified'}
-                      </StatusBadge>
+                      <div className="flex flex-wrap gap-1">
+                        <StatusBadge tone={c.isVerified ? 'success' : 'neutral'}>
+                          {c.isVerified ? 'Verified' : 'Unverified'}
+                        </StatusBadge>
+                        {c.isRestricted && <StatusBadge tone="danger">Restricted</StatusBadge>}
+                      </div>
                     </td>
                     <td className="px-5 py-4 font-bold">{c.totalOrders}</td>
                     <td className="px-5 py-4 font-bold text-tomato">
@@ -273,8 +330,22 @@ export function AdminCustomers() {
       </Card>
 
       {selectedId && (
-        <CustomerDetailModal customerId={selectedId} onClose={() => setSelectedId(null)} />
+        <CustomerDetailModal
+          customerId={selectedId}
+          onClose={() => setSelectedId(null)}
+          onRestrictionChanged={(id, nextRestricted) => {
+            setCustomers((prev) =>
+              prev.map((c) => (c._id === id ? { ...c, isRestricted: nextRestricted } : c)),
+            );
+            setToast(
+              nextRestricted
+                ? 'Customer account restricted and active sessions revoked.'
+                : 'Customer account restriction lifted.',
+            );
+          }}
+        />
       )}
+      <Toast message={toast} onClose={() => setToast('')} />
     </AdminLayout>
   );
 }

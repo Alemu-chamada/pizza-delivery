@@ -305,13 +305,53 @@ const login = async (req, res) => {
   const normalizedEmail = email.toLowerCase().trim();
   const persistSession = Boolean(rememberMe);
 
-  // 1. Check Customer account
+  // 1. Check trusted Admin account first so an admin email always resolves as admin
+  const admin = await Admin.findOne({ email: normalizedEmail });
+  if (admin) {
+    const isPasswordValid = await admin.comparePassword(password);
+    if (!isPasswordValid) {
+      return errorResponse(res, 'Invalid email or password.', 401);
+    }
+
+    const token = signToken({
+      id: admin._id,
+      role: admin.role,
+      tokenVersion: admin.tokenVersion || 0,
+    }, { rememberMe: persistSession });
+    sendTokenCookie(res, token, { rememberMe: persistSession });
+
+    return successResponse(
+      res,
+      {
+        user: {
+          id: admin._id,
+          name: admin.name,
+          email: admin.email,
+          role: admin.role,
+          isVerified: true,
+        },
+        admin: {
+          id: admin._id,
+          name: admin.name,
+          email: admin.email,
+          role: admin.role,
+        },
+      },
+      200,
+      'Admin login successful.',
+    );
+  }
+
+  // 2. Check Customer account
   const user = await User.findOne({ email: normalizedEmail });
   if (user) {
     const isPasswordValid = await user.comparePassword(password);
     if (isPasswordValid) {
       if (!user.isVerified) {
         return errorResponse(res, 'Please verify your email before logging in.', 403);
+      }
+      if (user.isRestricted) {
+        return errorResponse(res, 'Your account has been restricted. Please contact support.', 403);
       }
 
       // Issue signed JWT in httpOnly cookie
@@ -330,45 +370,11 @@ const login = async (req, res) => {
             name: user.name,
             email: user.email,
             role: user.role,
+            isVerified: user.isVerified,
           },
         },
         200,
         'Login successful.',
-      );
-    }
-  }
-
-  // 2. Check Admin account (allows admin to log in seamlessly via /login)
-  const admin = await Admin.findOne({ email: normalizedEmail });
-  if (admin) {
-    const isPasswordValid = await admin.comparePassword(password);
-    if (isPasswordValid) {
-      // Issue signed JWT in httpOnly cookie with role=admin
-      const token = signToken({
-        id: admin._id,
-        role: admin.role,
-        tokenVersion: admin.tokenVersion || 0,
-      }, { rememberMe: persistSession });
-      sendTokenCookie(res, token, { rememberMe: persistSession });
-
-      return successResponse(
-        res,
-        {
-          user: {
-            id: admin._id,
-            name: admin.name,
-            email: admin.email,
-            role: admin.role,
-          },
-          admin: {
-            id: admin._id,
-            name: admin.name,
-            email: admin.email,
-            role: admin.role,
-          },
-        },
-        200,
-        'Admin login successful.',
       );
     }
   }
@@ -745,13 +751,21 @@ const googleAuthCallback = async (req, res) => {
 
     let safeReturnTo = requestedReturnTo;
     if (account.role === 'admin') {
-      safeReturnTo = '/admin';
+      const hasSpecificReturn = requestedReturnTo
+        && requestedReturnTo !== '/dashboard'
+        && requestedReturnTo !== '/login'
+        && requestedReturnTo.startsWith('/')
+        && !requestedReturnTo.startsWith('//');
+      safeReturnTo = hasSpecificReturn ? requestedReturnTo : '/admin';
     } else if (safeReturnTo.startsWith('/admin')) {
       safeReturnTo = '/dashboard';
     }
 
     return res.redirect(`${clientOrigin}${safeReturnTo}`);
   } catch (err) {
+    if (err.code === 'ACCOUNT_RESTRICTED') {
+      return res.redirect(`${clientOrigin}${errorRedirectTarget}?error=account_restricted`);
+    }
     if (err.code === 'ADMIN_OAUTH_UNAUTHORIZED') {
       return res.redirect(`${clientOrigin}${errorRedirectTarget}?error=admin_oauth_unauthorized`);
     }
@@ -827,19 +841,119 @@ const googleLoginPost = async (req, res) => {
   }
 };
 
+const formatSessionUser = (account, hasPassword) => {
+  const isAdmin = account.role === 'admin';
+  const adminProvider = account.googleId ? 'local+google' : 'local';
+  return {
+    id: account._id,
+    name: account.name,
+    email: account.email,
+    role: account.role,
+    isVerified: isAdmin ? true : account.isVerified,
+    googleLinked: Boolean(account.googleId),
+    authProvider: isAdmin ? adminProvider : (account.authProvider || 'local'),
+    hasPassword,
+    createdAt: account.createdAt,
+  };
+};
+
 /**
  * Current User Profile / Session
  * GET /api/auth/me
  */
-const getMe = async (req, res) => successResponse(res, {
-  user: {
-    id: req.user._id,
-    name: req.user.name,
-    email: req.user.email,
-    role: req.user.role,
-    isVerified: req.user.role === 'admin' ? true : req.user.isVerified,
-  },
-});
+const getMe = async (req, res) => {
+  const isAdmin = req.user.role === 'admin';
+  const Model = isAdmin ? Admin : User;
+  const hasPassword = Boolean(
+    await Model.exists({ _id: req.user._id, passwordHash: { $nin: [null, ''] } }),
+  );
+
+  return successResponse(res, {
+    user: formatSessionUser(req.user, hasPassword),
+  });
+};
+
+/**
+ * Update authenticated user's own profile name (customer or admin)
+ * PATCH /api/auth/profile
+ */
+const updateMyProfile = async (req, res) => {
+  const { name } = req.body;
+  if (!name || typeof name !== 'string' || !name.trim()) {
+    return errorResponse(res, 'Name cannot be empty.', 400);
+  }
+
+  const isAdmin = req.user.role === 'admin';
+  const Model = isAdmin ? Admin : User;
+  const account = await Model.findById(req.user._id);
+  if (!account) {
+    return errorResponse(res, 'Account not found.', 404);
+  }
+
+  account.name = name.trim().slice(0, 120);
+  await account.save();
+
+  const hasPassword = Boolean(account.passwordHash);
+  return successResponse(
+    res,
+    {
+      user: formatSessionUser(account, hasPassword),
+    },
+    200,
+    'Profile updated successfully.',
+  );
+};
+
+/**
+ * Change authenticated user's own password (customer or admin with local password)
+ * PATCH /api/auth/password
+ */
+const changeMyPassword = async (req, res) => {
+  const { currentPassword, newPassword } = req.body;
+  if (!currentPassword || !newPassword) {
+    return errorResponse(res, 'Current password and new password are required.', 400);
+  }
+  if (String(newPassword).length < PASSWORD_MIN_LENGTH) {
+    return errorResponse(
+      res,
+      `New password must be at least ${PASSWORD_MIN_LENGTH} characters.`,
+      400,
+    );
+  }
+
+  const isAdmin = req.user.role === 'admin';
+  const Model = isAdmin ? Admin : User;
+  const account = await Model.findById(req.user._id);
+  if (!account) {
+    return errorResponse(res, 'Account not found.', 404);
+  }
+
+  if (!account.passwordHash) {
+    return errorResponse(
+      res,
+      'This account uses Google Sign-In and does not have a local password.',
+      400,
+    );
+  }
+
+  const isMatch = await account.comparePassword(currentPassword);
+  if (!isMatch) {
+    return errorResponse(res, 'Current password is incorrect.', 401);
+  }
+
+  account.passwordHash = await bcrypt.hash(String(newPassword), BCRYPT_SALT_ROUNDS);
+  account.tokenVersion = (account.tokenVersion || 0) + 1;
+  await account.save();
+
+  const freshToken = signToken({
+    id: account._id,
+    role: account.role,
+    tokenVersion: account.tokenVersion,
+  });
+  sendTokenCookie(res, freshToken);
+
+  return successResponse(res, {}, 200, 'Password updated successfully.');
+};
 
 module.exports = {
   register,
@@ -856,4 +970,6 @@ module.exports = {
   googleAuthCallback,
   googleLoginPost,
   getMe,
+  updateMyProfile,
+  changeMyPassword,
 };

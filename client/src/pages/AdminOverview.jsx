@@ -110,7 +110,7 @@ export function AdminOverview() {
     <AdminLayout
       title="Kitchen overview"
       subtitle="Verified revenue, active orders, analytics, and operational alerts for Manna Crust."
-      alertCount={notifications.length}
+      alertCount={summary.unreadNotifications ?? notifications.filter((n) => !n.read).length}
     >
       <div className="mb-5 flex items-center justify-end">
         <Button variant="secondary" onClick={fetchData}>
@@ -377,7 +377,9 @@ export function AdminOverview() {
         <Card id="notifications" className="p-6">
           <div className="flex items-center justify-between">
             <h2 className="font-display text-xl font-bold">Notifications</h2>
-            <Bell size={18} className="text-tomato" />
+            <Link to="/admin/notifications" className="text-xs font-bold text-tomato">
+              Manage all
+            </Link>
           </div>
           {notifications.length === 0 ? (
             <p className="mt-4 text-xs text-stone-500">No operational alerts right now.</p>
@@ -391,10 +393,17 @@ export function AdminOverview() {
                       ? 'border-red-200 bg-red-50/70'
                       : n.severity === 'warning'
                       ? 'border-amber-200 bg-amber-50/70'
+                      : n.severity === 'info'
+                      ? 'border-blue-200 bg-blue-50/70'
                       : 'border-green-200 bg-green-50/70'
-                  }`}
+                  } ${n.read ? 'opacity-70' : ''}`}
                 >
-                  <b className="block text-ink">{n.title}</b>
+                  <div className="flex items-center justify-between gap-2">
+                    <b className="block text-ink">{n.title}</b>
+                    {!n.read && (
+                      <span className="h-2 w-2 shrink-0 rounded-full bg-tomato" title="Unread" />
+                    )}
+                  </div>
                   <p className="mt-0.5 text-stone-600">{n.message}</p>
                 </div>
               ))}

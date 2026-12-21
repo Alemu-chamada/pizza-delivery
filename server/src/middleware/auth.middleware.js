@@ -40,6 +40,11 @@ const requireAuth = async (req, res, next) => {
       return errorResponse(res, 'Account no longer exists.', 401);
     }
 
+    if (account.role === 'customer' && account.isRestricted) {
+      clearTokenCookie(res);
+      return errorResponse(res, 'Your account has been restricted. Please contact support.', 403);
+    }
+
     if (
       decoded.tokenVersion !== undefined
       && account.tokenVersion !== undefined

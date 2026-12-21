@@ -16,13 +16,29 @@ const seedAdmin = async () => {
 
   const existingAdmin = await Admin.findOne({ email: adminEmail });
   if (existingAdmin) {
+    if (existingAdmin.email !== adminEmail) {
+      existingAdmin.email = adminEmail;
+      await existingAdmin.save();
+    }
     console.log(`Admin account already exists for ${adminEmail}. Skipping seed.`);
     return existingAdmin;
   }
 
+  // Normalize case-variant match if an unnormalized record exists in DB
+  const escaped = adminEmail.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  const caseVariantAdmin = await Admin.findOne({ email: new RegExp(`^${escaped}$`, 'i') });
+  if (caseVariantAdmin) {
+    caseVariantAdmin.email = adminEmail;
+    await caseVariantAdmin.save();
+    console.log(`Normalized existing admin account email to ${adminEmail}.`);
+    return caseVariantAdmin;
+  }
+
   // Migrate legacy dev admin record in-place without duplicating accounts or resetting password
   if (adminEmail === PRIMARY_ADMIN_EMAIL) {
-    const legacyAdmin = await Admin.findOne({ email: 'admin@pizzaapp.dev' });
+    const legacyAdmin = await Admin.findOne({
+      email: { $in: ['admin@pizzaapp.dev', 'admin@mannacrust.com'] },
+    });
     if (legacyAdmin) {
       legacyAdmin.email = adminEmail;
       await legacyAdmin.save();
