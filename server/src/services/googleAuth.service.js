@@ -12,9 +12,9 @@ class GoogleAuthService {
    * @returns {OAuth2Client} Configured OAuth2 client
    */
   static getClient() {
-    const clientId = process.env.GOOGLE_CLIENT_ID;
-    const clientSecret = process.env.GOOGLE_CLIENT_SECRET;
-    const callbackUrl = process.env.GOOGLE_CALLBACK_URL
+    const clientId = (process.env.GOOGLE_CLIENT_ID || '').trim();
+    const clientSecret = (process.env.GOOGLE_CLIENT_SECRET || '').trim();
+    const callbackUrl = (process.env.GOOGLE_CALLBACK_URL || '').trim()
       || 'http://localhost:5001/api/auth/google/callback';
 
     return new OAuth2Client(clientId, clientSecret, callbackUrl);
@@ -25,11 +25,15 @@ class GoogleAuthService {
    * @returns {boolean} True if real credentials exist
    */
   static isConfigured() {
-    const clientId = process.env.GOOGLE_CLIENT_ID;
-    const clientSecret = process.env.GOOGLE_CLIENT_SECRET;
+    const clientId = (process.env.GOOGLE_CLIENT_ID || '').trim();
+    const clientSecret = (process.env.GOOGLE_CLIENT_SECRET || '').trim();
+    const callbackUrl = (process.env.GOOGLE_CALLBACK_URL || '').trim();
 
     if (!clientId || !clientSecret) return false;
     if (clientId.includes('placeholder') || clientSecret.includes('placeholder')) {
+      return false;
+    }
+    if (callbackUrl && !/^https?:\/\/.+/i.test(callbackUrl)) {
       return false;
     }
     return true;
@@ -57,10 +61,17 @@ class GoogleAuthService {
    */
   static async exchangeCodeForPayload(code) {
     const client = this.getClient();
+    const clientId = (process.env.GOOGLE_CLIENT_ID || '').trim();
     const { tokens } = await client.getToken(code);
+    if (!tokens || !tokens.id_token) {
+      const err = new Error('Google token exchange did not return an id_token.');
+      err.statusCode = 401;
+      err.code = 'MISSING_ID_TOKEN';
+      throw err;
+    }
     const ticket = await client.verifyIdToken({
       idToken: tokens.id_token,
-      audience: process.env.GOOGLE_CLIENT_ID,
+      audience: clientId,
     });
     return ticket.getPayload();
   }
@@ -72,9 +83,10 @@ class GoogleAuthService {
    */
   static async verifyGoogleIdToken(idToken) {
     const client = this.getClient();
+    const clientId = (process.env.GOOGLE_CLIENT_ID || '').trim();
     const ticket = await client.verifyIdToken({
       idToken,
-      audience: process.env.GOOGLE_CLIENT_ID,
+      audience: clientId,
     });
     return ticket.getPayload();
   }
@@ -105,7 +117,8 @@ class GoogleAuthService {
     const normalizedEmail = email.toLowerCase().trim();
 
     // 1. Google Verified Email Check BEFORE any account resolution or linking:
-    if (!emailVerified) {
+    const isVerifiedEmail = emailVerified === true || emailVerified === 'true';
+    if (!isVerifiedEmail) {
       const err = new Error(
         'A verified Google email address is required for authentication.',
       );

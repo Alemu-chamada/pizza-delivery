@@ -33,6 +33,25 @@ const hashesMatch = (candidateHash, storedHash) => {
   );
 };
 
+const getOAuthStateCookieOptions = () => ({
+  httpOnly: true,
+  secure: process.env.NODE_ENV === 'production',
+  sameSite: 'lax',
+  path: '/',
+});
+
+const sanitizeRelativeRedirect = (candidate, fallback) => {
+  if (typeof candidate !== 'string') return fallback;
+  const trimmed = candidate.trim();
+  if (!trimmed.startsWith('/') || trimmed.startsWith('//')) return fallback;
+  return trimmed;
+};
+
+const getEmailDomain = (email) => {
+  const str = String(email || '');
+  return str.includes('@') ? str.split('@')[1].toLowerCase() : 'unknown';
+};
+
 const findResetAccountByEmail = async (normalizedEmail) => {
   const admin = await Admin.findOne({ email: normalizedEmail });
   if (admin) return admin;
@@ -487,11 +506,25 @@ const forgotPassword = async (req, res) => {
       account.resetCodeResendAfter = resendAfter;
       await account.save();
 
-      try {
-        await EmailService.sendGoogleOnlyResetNoticeEmail(account.email);
-      } catch (err) {
-        if (process.env.NODE_ENV !== 'test') {
-          console.error('Failed to send Google sign-in reset notice email:', err.message);
+      if (process.env.NODE_ENV !== 'test' && !EmailService.isConfigured()) {
+        console.error('[PasswordReset] SMTP is not validly configured; cannot send Google-only reset notice.', JSON.stringify({
+          accountRole: account.role || 'customer',
+          recipientDomain: getEmailDomain(account.email),
+        }));
+      } else {
+        try {
+          await EmailService.sendGoogleOnlyResetNoticeEmail(account.email);
+        } catch (err) {
+          if (process.env.NODE_ENV !== 'test') {
+            console.error('[PasswordReset] Failed to send Google sign-in reset notice email:', JSON.stringify({
+              accountRole: account.role || 'customer',
+              recipientDomain: getEmailDomain(account.email),
+              code: err?.code || null,
+              responseCode: err?.responseCode || null,
+              command: err?.command || null,
+              message: err?.message || 'Unknown error',
+            }));
+          }
         }
       }
     } else {
@@ -507,11 +540,25 @@ const forgotPassword = async (req, res) => {
       account.resetCodeAttempts = 0;
       await account.save();
 
-      try {
-        await EmailService.sendPasswordResetEmail(account.email, rawCode);
-      } catch (err) {
-        if (process.env.NODE_ENV !== 'test') {
-          console.error('Failed to send password reset code email:', err.message);
+      if (process.env.NODE_ENV !== 'test' && !EmailService.isConfigured()) {
+        console.error('[PasswordReset] SMTP is not validly configured; cannot send password reset code email.', JSON.stringify({
+          accountRole: account.role || 'customer',
+          recipientDomain: getEmailDomain(account.email),
+        }));
+      } else {
+        try {
+          await EmailService.sendPasswordResetEmail(account.email, rawCode);
+        } catch (err) {
+          if (process.env.NODE_ENV !== 'test') {
+            console.error('[PasswordReset] Failed to send password reset code email:', JSON.stringify({
+              accountRole: account.role || 'customer',
+              recipientDomain: getEmailDomain(account.email),
+              code: err?.code || null,
+              responseCode: err?.responseCode || null,
+              command: err?.command || null,
+              message: err?.message || 'Unknown error',
+            }));
+          }
         }
       }
     }
@@ -657,8 +704,9 @@ const resetPassword = async (req, res) => {
  */
 const initiateGoogleAuth = async (req, res) => {
   const clientOrigin = getClientOrigins()[0] || 'http://localhost:5173';
-  const from = req.query.from && req.query.from.startsWith('/') ? req.query.from : '/login';
-  const returnTo = req.query.returnTo || (from === '/admin/login' ? '/admin' : '/dashboard');
+  const from = sanitizeRelativeRedirect(req.query.from, '/login');
+  const defaultReturn = from === '/admin/login' ? '/admin' : '/dashboard';
+  const returnTo = sanitizeRelativeRedirect(req.query.returnTo, defaultReturn);
   const portal = (
     req.query.portal === 'admin'
     || from === '/admin/login'
@@ -668,6 +716,9 @@ const initiateGoogleAuth = async (req, res) => {
     : 'customer';
 
   if (!GoogleAuthService.isConfigured()) {
+    if (process.env.NODE_ENV !== 'test') {
+      console.error('[GoogleOAuth] OAuth initiation blocked: missing or invalid Google OAuth configuration.');
+    }
     return res.redirect(`${clientOrigin}${from}?error=google_oauth_not_configured`);
   }
 
@@ -681,11 +732,8 @@ const initiateGoogleAuth = async (req, res) => {
   const state = Buffer.from(statePayload).toString('base64url');
 
   res.cookie('google_oauth_state', nonce, {
-    httpOnly: true,
-    secure: process.env.NODE_ENV === 'production',
-    sameSite: 'lax',
+    ...getOAuthStateCookieOptions(),
     maxAge: 10 * 60 * 1000,
-    path: '/',
   });
 
   const authUrl = GoogleAuthService.getAuthorizationUrl(state);
@@ -698,9 +746,15 @@ const initiateGoogleAuth = async (req, res) => {
  */
 const googleAuthCallback = async (req, res) => {
   const clientOrigin = getClientOrigins()[0] || 'http://localhost:5173';
+  const stateCookieOpts = getOAuthStateCookieOptions();
 
   if (req.query.error) {
-    res.clearCookie('google_oauth_state', { path: '/' });
+    res.clearCookie('google_oauth_state', stateCookieOpts);
+    if (process.env.NODE_ENV !== 'test') {
+      console.warn('[GoogleOAuth] Provider returned error on callback:', JSON.stringify({
+        error: String(req.query.error),
+      }));
+    }
     if (req.query.error === 'access_denied') {
       return res.redirect(`${clientOrigin}/login?error=google_cancelled`);
     }
@@ -709,7 +763,7 @@ const googleAuthCallback = async (req, res) => {
 
   const { code, state } = req.query;
   if (!code || !state) {
-    res.clearCookie('google_oauth_state', { path: '/' });
+    res.clearCookie('google_oauth_state', stateCookieOpts);
     return res.redirect(`${clientOrigin}/login?error=invalid_request`);
   }
 
@@ -720,22 +774,22 @@ const googleAuthCallback = async (req, res) => {
     // Default to empty state data
   }
 
-  const errorRedirectTarget = (stateData.from && stateData.from.startsWith('/') && !stateData.from.startsWith('//'))
-    ? stateData.from
-    : '/login';
+  const errorRedirectTarget = sanitizeRelativeRedirect(stateData.from, '/login');
 
   const storedNonce = req.cookies?.google_oauth_state;
-  res.clearCookie('google_oauth_state', { path: '/' });
+  res.clearCookie('google_oauth_state', stateCookieOpts);
 
   if (process.env.NODE_ENV !== 'test' && (!storedNonce || storedNonce !== stateData.nonce)) {
+    console.warn('[GoogleOAuth] State validation failed:', JSON.stringify({
+      hasStateCookie: Boolean(storedNonce),
+      hasStateNonce: Boolean(stateData.nonce),
+      requestHost: req.hostname,
+      expectedCallbackUrl: (process.env.GOOGLE_CALLBACK_URL || '').trim() || 'default',
+    }));
     return res.redirect(`${clientOrigin}${errorRedirectTarget}?error=invalid_state`);
   }
 
-  const requestedReturnTo = (stateData.returnTo
-    && stateData.returnTo.startsWith('/')
-    && !stateData.returnTo.startsWith('//'))
-    ? stateData.returnTo
-    : '/dashboard';
+  const requestedReturnTo = sanitizeRelativeRedirect(stateData.returnTo, '/dashboard');
 
   const portal = stateData.portal === 'admin' ? 'admin' : 'customer';
 
@@ -763,6 +817,16 @@ const googleAuthCallback = async (req, res) => {
 
     return res.redirect(`${clientOrigin}${safeReturnTo}`);
   } catch (err) {
+    if (process.env.NODE_ENV !== 'test') {
+      console.error('[GoogleOAuth] Callback authentication failed:', JSON.stringify({
+        code: err?.code || null,
+        statusCode: err?.statusCode || null,
+        googleError: err?.response?.data?.error || null,
+        googleErrorDescription: err?.response?.data?.error_description || null,
+        portal,
+        message: err?.message || 'OAuth failure',
+      }));
+    }
     if (err.code === 'ACCOUNT_RESTRICTED') {
       return res.redirect(`${clientOrigin}${errorRedirectTarget}?error=account_restricted`);
     }
@@ -774,9 +838,6 @@ const googleAuthCallback = async (req, res) => {
     }
     if (err.code === 'GOOGLE_EMAIL_NOT_VERIFIED') {
       return res.redirect(`${clientOrigin}${errorRedirectTarget}?error=unverified_google_email`);
-    }
-    if (process.env.NODE_ENV !== 'test') {
-      console.error('Google OAuth callback error:', err.message);
     }
     return res.redirect(`${clientOrigin}${errorRedirectTarget}?error=oauth_failed`);
   }
@@ -836,6 +897,14 @@ const googleLoginPost = async (req, res) => {
       'Google authentication successful.',
     );
   } catch (err) {
+    if (process.env.NODE_ENV !== 'test') {
+      console.error('[GoogleOAuth] Direct Google login failed:', JSON.stringify({
+        code: err?.code || null,
+        statusCode: err?.statusCode || null,
+        portal: portal === 'admin' ? 'admin' : 'customer',
+        message: err?.message || 'Google authentication failed',
+      }));
+    }
     const statusCode = err.statusCode || 401;
     return errorResponse(res, err.message || 'Google authentication failed.', statusCode);
   }
